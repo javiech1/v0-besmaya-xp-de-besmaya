@@ -7,7 +7,6 @@ import { useClock } from "@/hooks/useClock"
 import { Taskbar } from "@/components/Taskbar"
 import { MusicaContent } from "@/components/windows/MusicaWindow"
 import { BioContent } from "@/components/windows/BioWindow"
-import { WelcomePosterContent } from "@/components/windows/WelcomePosterWindow"
 import { WinterTourContent } from "@/components/windows/WinterTourWindow"
 import { AlbumContent } from "@/components/windows/AlbumWindow"
 import { MuroContent } from "@/components/windows/MuroWindow"
@@ -61,8 +60,59 @@ const TASKBAR_HEIGHT = 40
 // Key used to persist open window IDs across navigations
 const OPEN_WINDOWS_KEY = "open_window_ids"
 
-// Lanzamiento de la gira de invierno: 21 mayo 2026 12:00 Madrid (CEST, UTC+2)
-const WINTER_TOUR_RELEASE_AT = Date.parse("2026-05-21T12:00:00+02:00")
+// Escritorio: cartel de la gira, álbum y muro, centrados como un bloque.
+const DESKTOP_GAP = 20
+// Alto del marco de una ventana "auto" (cabecera + márgenes + padding + botón).
+const WINDOW_CHROME = 128
+// Proporción del cartel (2174x2700).
+const CARTEL_RATIO = 2700 / 2174
+// El cartel no se centra en vertical: centrado quedaría en ~y=118 y se metería
+// bajo la fila de iconos (~165px de alto). A 200 la despeja en pantallas anchas;
+// si los iconos envuelven a dos filas se solapan, como ya pasaba antes.
+const GIRA_TOP = 200
+const MURO_HEIGHT = 500
+
+type Placement = { x: number; y: number; width: number; height: number | "auto" }
+
+// Única fuente de las posiciones del escritorio: la usan la creación inicial,
+// el cambio de modo móvil<->escritorio y la restauración tras volver de /conciertos.
+function desktopLayout(screenWidth: number, screenHeight: number): Record<string, Placement> {
+  const scale = screenWidth < 1024 ? Math.max(0.75, screenWidth / 1024) : 1
+  const giraWidth = Math.min(400, screenWidth * 0.28) * scale
+  const albumWidth = Math.min(300, screenWidth * 0.21) * scale
+  const muroWidth = Math.min(380, screenWidth * 0.27) * scale
+
+  const totalWidth = giraWidth + albumWidth + muroWidth + DESKTOP_GAP * 2
+  const startX = Math.max(DESKTOP_GAP, (screenWidth - totalWidth) / 2)
+  const centerY = (screenHeight - TASKBAR_HEIGHT) / 2
+
+  const clampY = (y: number, height: number) =>
+    Math.max(20, Math.min(y, screenHeight - height - TASKBAR_HEIGHT - 20))
+
+  const giraHeight = giraWidth * CARTEL_RATIO + WINDOW_CHROME
+  const albumHeight = albumWidth + WINDOW_CHROME
+
+  return {
+    "gira-invierno": {
+      x: startX,
+      y: clampY(GIRA_TOP, giraHeight),
+      width: giraWidth,
+      height: "auto",
+    },
+    album: {
+      x: startX + giraWidth + DESKTOP_GAP,
+      y: clampY(centerY - albumHeight / 2, albumHeight),
+      width: albumWidth,
+      height: "auto",
+    },
+    muro: {
+      x: startX + giraWidth + DESKTOP_GAP + albumWidth + DESKTOP_GAP,
+      y: clampY(centerY - MURO_HEIGHT / 2, MURO_HEIGHT),
+      width: muroWidth,
+      height: MURO_HEIGHT,
+    },
+  }
+}
 
 export default function BesmayaDesktop() {
   const [windows, setWindows] = useState<WindowState[]>([])
@@ -87,7 +137,6 @@ export default function BesmayaDesktop() {
   const [albumNotificationVisible, setAlbumNotificationVisible] = useState(true)
   const [isScreensaverActive, setIsScreensaverActive] = useState(false)
   const [bsodTrigger, setBsodTrigger] = useState<string | null>(null)
-  const [isWinterTourReleased, setIsWinterTourReleased] = useState(false)
   const screensaverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const router = useRouter()
   const iconsContainerRef = useRef<HTMLDivElement>(null)
@@ -97,7 +146,7 @@ export default function BesmayaDesktop() {
   // Helper: build window title & content from an ID
   const windowMeta = useMemo(() => {
     const meta: Record<string, { title: string; content: React.ReactNode }> = {
-      "welcome-poster": { title: "La gira de Nadie", content: <WelcomePosterContent /> },
+      "gira-invierno": { title: "La gira de Nadie", content: <WinterTourContent /> },
       "album": { title: "La vida de Nadie", content: <AlbumContent /> },
       "muro": { title: "El Muro de Nadie", content: <MuroContent /> },
       "musica": { title: "Música", content: <MusicaContent /> },
@@ -106,56 +155,9 @@ export default function BesmayaDesktop() {
       "papelera": { title: "Papelera de reciclaje", content: <PapeleraContent /> },
       "torneo": { title: "Torneo de Nadie", content: <TorneoContent /> },
     }
-    if (isWinterTourReleased) {
-      meta["gira-invierno"] = { title: "La gira de invierno", content: <WinterTourContent /> }
-    }
     return meta
-  }, [isWinterTourReleased])
+  }, [])
 
-  // Time-gate: flip a las 12:00 Madrid del lanzamiento
-  useEffect(() => {
-    if (isWinterTourReleased) return
-    const now = Date.now()
-    if (now >= WINTER_TOUR_RELEASE_AT) {
-      setIsWinterTourReleased(true)
-      return
-    }
-    const delay = WINTER_TOUR_RELEASE_AT - now
-    // setTimeout máximo seguro ~24.8 días; comprobamos por si acaso
-    if (delay > 2_147_483_000) return
-    const timeout = setTimeout(() => setIsWinterTourReleased(true), delay)
-    return () => clearTimeout(timeout)
-  }, [isWinterTourReleased])
-
-  // Si el flip ocurre con el usuario ya en la página, inyectamos la ventana
-  useEffect(() => {
-    if (!isWinterTourReleased || !initialWindowsCreated || !isDesktop) return
-    setWindows(prev => {
-      if (prev.some(w => w.id === "gira-invierno")) return prev
-      const sw = window.innerWidth
-      const sh = window.innerHeight
-      const isSmall = sw < 1024
-      const scale = isSmall ? Math.max(0.75, sw / 1024) : 1
-      const width = Math.min(360, sw * 0.26) * scale
-      const newZ = prev.reduce((m, w) => Math.max(m, w.zIndex), 100) + 1
-      return [
-        ...prev,
-        {
-          id: "gira-invierno",
-          title: "La gira de invierno",
-          content: <WinterTourContent />,
-          x: Math.max(20, sw / 2 - width / 2),
-          y: Math.max(20, sh / 2 - 230),
-          width,
-          height: "auto",
-          isMinimized: false,
-          zIndex: newZ,
-          isInitial: true,
-        },
-      ]
-    })
-    setNextZIndex(z => z + 1)
-  }, [isWinterTourReleased, initialWindowsCreated, isDesktop])
 
   useEffect(() => {
     // Detectar capacidad de puntero fino (ratón)
@@ -224,8 +226,8 @@ export default function BesmayaDesktop() {
   }, [])
 
   // El icono y el menú Inicio navegan a /conciertos con router.push, que descarga
-  // el chunk al pulsar. En móvil no hay ventanas (WelcomePosterWindow, que ya usa
-  // <Link prefetch>, no se renderiza), así que sin esto no hay prefetch por ninguna vía.
+  // el chunk al pulsar. En móvil no hay ventanas abiertas,
+  // así que sin esto no hay prefetch por ninguna vía.
   useEffect(() => {
     router.prefetch("/conciertos")
   }, [router])
@@ -276,6 +278,7 @@ export default function BesmayaDesktop() {
 
     const screenWidth = window.innerWidth
     const screenHeight = window.innerHeight
+    const layout = desktopLayout(screenWidth, screenHeight)
 
     setWindows(prev => prev.map(w => {
       if (!w.isInitial) return w
@@ -283,48 +286,10 @@ export default function BesmayaDesktop() {
       if (!isDesktop) {
         // Modo móvil: ancho completo
         return { ...w, x: 0, y: 0, width: screenWidth }
-      } else {
-        // Modo desktop: recalcular posiciones (layout de 4 columnas)
-        const isSmall = screenWidth < 1024
-        const scale = isSmall ? Math.max(0.75, screenWidth / 1024) : 1
-        const giraColWidth = Math.min(360, screenWidth * 0.26) * scale
-        const midColWidth = Math.min(260, screenWidth * 0.19) * scale
-        const muroColWidth = Math.min(380, screenWidth * 0.27) * scale
-        const gap = 16
-        const totalWidth = giraColWidth + midColWidth * 2 + muroColWidth + gap * 3
-        const startX = Math.max(gap, (screenWidth - totalWidth) / 2)
-
-        if (w.id === "gira-invierno") {
-          return {
-            ...w,
-            x: startX,
-            y: Math.max(20, screenHeight / 2 - 230),
-            width: giraColWidth,
-          }
-        } else if (w.id === "welcome-poster") {
-          return {
-            ...w,
-            x: startX + giraColWidth + gap,
-            y: Math.max(20, screenHeight / 2 - 150 - 80),
-            width: midColWidth,
-          }
-        } else if (w.id === "album") {
-          return {
-            ...w,
-            x: startX + giraColWidth + gap + midColWidth + gap,
-            y: Math.max(20, screenHeight / 2 - 230 + (isSmall ? 60 : 120)),
-            width: midColWidth,
-          }
-        } else if (w.id === "muro") {
-          return {
-            ...w,
-            x: startX + giraColWidth + gap + midColWidth * 2 + gap * 2,
-            y: Math.max(20, (screenHeight - TASKBAR_HEIGHT) / 2 - 250),
-            width: muroColWidth,
-          }
-        }
-        return w
       }
+
+      const placement = layout[w.id]
+      return placement ? { ...w, ...placement } : w
     }))
   }, [isDesktop, isDesktopDetermined, initialWindowsCreated])
 
@@ -447,36 +412,19 @@ export default function BesmayaDesktop() {
           const screenHeight = window.innerHeight
           const isSmall = screenWidth < 1024
           const scale = isSmall ? Math.max(0.75, screenWidth / 1024) : 1
+          const layout = desktopLayout(screenWidth, screenHeight)
           let zIdx = 100
 
           const restored: WindowState[] = ids
             .filter(id => windowMeta[id])
             .map((id, i) => {
               const meta = windowMeta[id]
-              const isInitialWindow = id === "gira-invierno" || id === "welcome-poster" || id === "album" || id === "muro"
+              const placement = layout[id]
               let w: number, h: number | "auto", x: number, y: number
               if (!isDesktop) {
                 w = screenWidth; h = "auto"; x = 0; y = 0
-              } else if (id === "gira-invierno") {
-                w = Math.min(360, screenWidth * 0.26) * scale
-                x = Math.max(20, screenWidth / 2 - w * 2 - 30)
-                y = Math.max(20, screenHeight / 2 - 220)
-                h = "auto"
-              } else if (id === "welcome-poster") {
-                w = Math.min(260, screenWidth * 0.19) * scale
-                x = Math.max(20, screenWidth / 2 - w - 10)
-                y = Math.max(20, screenHeight / 2 - 150 - 80)
-                h = "auto"
-              } else if (id === "album") {
-                w = Math.min(260, screenWidth * 0.19) * scale
-                x = Math.min(screenWidth - w - 20, screenWidth / 2 + 10)
-                y = Math.max(20, screenHeight / 2 - 230 + (isSmall ? 60 : 120))
-                h = "auto"
-              } else if (id === "muro") {
-                w = Math.min(380, screenWidth * 0.27) * scale
-                x = Math.min(screenWidth - w - 20, screenWidth / 2 + w + 30)
-                y = Math.max(20, (screenHeight - TASKBAR_HEIGHT) / 2 - 250)
-                h = 500
+              } else if (placement) {
+                ({ x, y, width: w, height: h } = placement)
               } else {
                 w = Math.min(400, screenWidth * 0.4) * scale
                 const cascadeOffset = (i % 5) * (isSmall ? 20 : 30)
@@ -492,7 +440,7 @@ export default function BesmayaDesktop() {
                 x, y, width: w, height: h,
                 isMinimized: false,
                 zIndex: zIdx,
-                isInitial: isInitialWindow,
+                isInitial: Boolean(placement),
               }
             })
 
@@ -520,157 +468,19 @@ export default function BesmayaDesktop() {
       return
     }
 
-    // Desktop: layout dinámico (3 ventanas pre-lanzamiento, 4 cuando está released)
-    const isSmall = screenWidth < 1024
-    const scale = isSmall ? Math.max(0.75, screenWidth / 1024) : 1
-
-    const centerY = (screenHeight - TASKBAR_HEIGHT) / 2
-
-    let initialWindows: WindowState[]
-
-    if (isWinterTourReleased) {
-      // Layout de 4 columnas
-      const giraWidth = Math.min(360, screenWidth * 0.26) * scale
-      const feedWidth = Math.min(260, screenWidth * 0.19) * scale
-      const albumWidth = Math.min(260, screenWidth * 0.19) * scale
-      const muroWidth = Math.min(380, screenWidth * 0.27) * scale
-      const giraEstimatedHeight = 460
-      const feedEstimatedHeight = 300
-      const albumEstimatedHeight = 460
-      const muroEstimatedHeight = 500
-
-      const gap = 16
-      const totalWidth = giraWidth + feedWidth + albumWidth + muroWidth + gap * 3
-      const fits = totalWidth + gap * 2 <= screenWidth
-
-      let giraX: number, welcomeX: number, albumX: number, muroX: number
-
-      if (fits) {
-        const startX = Math.max(gap, (screenWidth - totalWidth) / 2)
-        giraX = startX
-        welcomeX = startX + giraWidth + gap
-        albumX = startX + giraWidth + gap + feedWidth + gap
-        muroX = startX + giraWidth + gap + feedWidth + gap + albumWidth + gap
-      } else {
-        const offsetX = isSmall ? Math.min(70, screenWidth * 0.07) : 130
-        giraX = Math.max(20, screenWidth / 2 - giraWidth / 2 - offsetX * 1.5)
-        welcomeX = Math.max(20, screenWidth / 2 - feedWidth / 2 - offsetX * 0.5)
-        albumX = Math.min(screenWidth - albumWidth - 20, screenWidth / 2 - albumWidth / 2 + offsetX * 0.5)
-        muroX = Math.min(screenWidth - muroWidth - 20, screenWidth / 2 - muroWidth / 2 + offsetX * 1.5)
-      }
-
-      initialWindows = [
-        {
-          id: "gira-invierno",
-          title: "La gira de invierno",
-          content: <WinterTourContent />,
-          x: giraX,
-          y: Math.max(20, Math.min(centerY - giraEstimatedHeight / 2, screenHeight - giraEstimatedHeight - TASKBAR_HEIGHT - 20)),
-          width: giraWidth,
-          height: "auto",
-          isMinimized: false,
-          zIndex: 101,
-        },
-        {
-          id: "welcome-poster",
-          title: "La gira de Nadie",
-          content: <WelcomePosterContent />,
-          x: welcomeX,
-          y: Math.max(20, Math.min(centerY - feedEstimatedHeight / 2, screenHeight - feedEstimatedHeight - TASKBAR_HEIGHT - 20)),
-          width: feedWidth,
-          height: "auto",
-          isMinimized: false,
-          zIndex: 102,
-        },
-        {
-          id: "album",
-          title: "La vida de Nadie",
-          content: <AlbumContent />,
-          x: albumX,
-          y: Math.max(20, Math.min(centerY - albumEstimatedHeight / 2, screenHeight - albumEstimatedHeight - TASKBAR_HEIGHT - 20)),
-          width: albumWidth,
-          height: "auto",
-          isMinimized: false,
-          zIndex: 103,
-        },
-        {
-          id: "muro",
-          title: "El Muro de Nadie",
-          content: <MuroContent />,
-          x: muroX,
-          y: Math.max(20, Math.min(centerY - muroEstimatedHeight / 2, screenHeight - muroEstimatedHeight - TASKBAR_HEIGHT - 20)),
-          width: muroWidth,
-          height: muroEstimatedHeight,
-          isMinimized: false,
-          zIndex: 104,
-        },
-      ]
-    } else {
-      // Layout original de 3 columnas (pre-lanzamiento)
-      const feedWidth = Math.min(384, screenWidth * 0.4) * scale
-      const albumWidth = Math.min(384, screenWidth * 0.4) * scale
-      const muroWidth = Math.min(400, screenWidth * 0.45) * scale
-      const feedEstimatedHeight = 300
-      const albumEstimatedHeight = 460
-      const muroEstimatedHeight = 500
-
-      const gap = 20
-      const totalWidth = feedWidth + albumWidth + muroWidth + gap * 2
-      const fits = totalWidth + gap * 2 <= screenWidth
-
-      let welcomeX: number, albumX: number, muroX: number
-
-      if (fits) {
-        const startX = Math.max(gap, (screenWidth - totalWidth) / 2)
-        welcomeX = startX
-        albumX = startX + feedWidth + gap
-        muroX = startX + feedWidth + gap + albumWidth + gap
-      } else {
-        const offsetX = isSmall ? Math.min(100, screenWidth * 0.1) : 200
-        welcomeX = Math.max(20, screenWidth / 2 - feedWidth / 2 - offsetX)
-        albumX = Math.min(screenWidth - albumWidth - 20, screenWidth / 2 - albumWidth / 2 + offsetX)
-        muroX = Math.max(20, screenWidth / 2 - muroWidth / 2)
-      }
-
-      initialWindows = [
-        {
-          id: "welcome-poster",
-          title: "La gira de Nadie",
-          content: <WelcomePosterContent />,
-          x: welcomeX,
-          y: Math.max(20, Math.min(centerY - feedEstimatedHeight / 2, screenHeight - feedEstimatedHeight - TASKBAR_HEIGHT - 20)),
-          width: feedWidth,
-          height: "auto",
-          isMinimized: false,
-          zIndex: 101,
-        },
-        {
-          id: "album",
-          title: "La vida de Nadie",
-          content: <AlbumContent />,
-          x: albumX,
-          y: Math.max(20, Math.min(centerY - albumEstimatedHeight / 2, screenHeight - albumEstimatedHeight - TASKBAR_HEIGHT - 20)),
-          width: albumWidth,
-          height: "auto",
-          isMinimized: false,
-          zIndex: 102,
-        },
-        {
-          id: "muro",
-          title: "El Muro de Nadie",
-          content: <MuroContent />,
-          x: muroX,
-          y: Math.max(20, Math.min(centerY - muroEstimatedHeight / 2, screenHeight - muroEstimatedHeight - TASKBAR_HEIGHT - 20)),
-          width: muroWidth,
-          height: muroEstimatedHeight,
-          isMinimized: false,
-          zIndex: 103,
-        },
-      ]
-    }
+    // Desktop: cartel de la gira, álbum y muro
+    const layout = desktopLayout(screenWidth, screenHeight)
+    const initialWindows: WindowState[] = ["gira-invierno", "album", "muro"].map((id, i) => ({
+      id,
+      title: windowMeta[id].title,
+      content: windowMeta[id].content,
+      ...layout[id],
+      isMinimized: false,
+      zIndex: 101 + i,
+    }))
 
     setWindows(initialWindows)
-    setNextZIndex(105)
+    setNextZIndex(104)
     setInitialWindowsCreated(true)
     sessionStorage.setItem("initialWindowsCreated", "true")
   }, [isDesktop, isDesktopDetermined, initialWindowsCreated])
@@ -1270,7 +1080,7 @@ export default function BesmayaDesktop() {
           nadieVisible={false}
           onDismiss={handleAlbumDismiss}
         />
-        {!isDesktop && isWinterTourReleased ? (
+        {!isDesktop ? (
           <WinterTourNotificationBanner
             nadieVisible={false}
             albumVisible={albumNotificationVisible}
@@ -1306,7 +1116,7 @@ export default function BesmayaDesktop() {
                   }}
                   title={w.title}
                 >
-                  <span className="text-xs">{w.id === 'welcome-poster' ? '🎫' : w.id === 'album' ? '💿' : w.id === 'muro' ? '🧱' : '📄'}</span>
+                  <span className="text-xs">{w.id === 'gira-invierno' ? '🎫' : w.id === 'album' ? '💿' : w.id === 'muro' ? '🧱' : '📄'}</span>
                 </button>
               ))}
             </div>

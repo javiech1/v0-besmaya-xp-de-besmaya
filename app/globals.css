@@ -234,12 +234,6 @@ body {
   right: auto !important;
 }
 
-/* FEED (cartel) - derecha con más altura */
-.mobile-window-welcome-poster {
-  left: auto !important;
-  right: 8px !important;
-  max-height: 55vh !important;
-}
 
 .mobile-window-initial .window-header {
   border-radius: 8px 8px 0 0;
@@ -275,14 +269,6 @@ body {
   display: block !important;
 }
 
-/* Contenido más grande para el cartel (FEED) */
-.mobile-window-welcome-poster .window-content {
-  max-height: calc(55vh - 32px) !important;
-}
-
-.mobile-window-welcome-poster .window-content img {
-  max-height: calc(55vh - 36px) !important;
-}
 
 .mobile-window .window-header {
   border-radius: 0;
@@ -1193,7 +1179,7 @@ body {
 }
 
 /* Container queries para escalado uniforme.
-   El ancho lo manda el contenedor (.xp-tab-content), no el viewport. */
+   El ancho lo manda el contenedor de la lista, no el viewport. */
 
 /* ---- Layout apilado (2 líneas) para contenedores estrechos ----
    En un móvil la fila completa (fecha + ciudad + sala + botón) no cabe en una
@@ -1336,192 +1322,72 @@ body {
 }
 
 /* ================================================
-   XP TABS SYSTEM - Estilo Windows XP
+   COLA DE FESTIVALES
+   Bajo la lista de salas: misma información, sin peso
    ================================================ */
 
-/* Contenedor de tabs */
-.xp-tabs-container {
+.festi-tail {
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e5e7eb;
+}
+
+.festi-tail-label {
+  margin: 0 0 0.75rem;
+  color: #9ca3af;
+  font-size: 0.7rem;
+  font-weight: bold;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.festi-row {
   display: flex;
-  align-items: flex-end;
-  padding: 0 4px;
-  margin-bottom: -1px;
-  position: relative;
-  z-index: 1;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 0.75rem;
+  font-size: 0.8125rem;
+  color: #6b7280;
 }
 
-/* Tab individual - estilo botón XP claro */
-.xp-tab {
-  padding: 12px 22px;
-  font-size: 15px;
-  min-height: 44px;
-  display: inline-flex;
-  align-items: center;
+.festi-row .festi-fecha {
+  font-family: monospace;
+  font-weight: bold;
   white-space: nowrap;
-  font-family: "Tahoma", sans-serif;
-  font-weight: 600;
-  cursor: pointer;
-  border: 2px solid;
-  border-bottom: none;
-  border-radius: 6px 6px 0 0;
-  margin-right: 4px;
-  position: relative;
-  /* Transición específica para rendimiento óptimo */
-  transition:
-    background 0.2s ease-out,
-    color 0.2s ease-out,
-    border-color 0.2s ease-out,
-    box-shadow 0.2s ease-out,
-    transform 0.15s ease-out;
-  will-change: background, color, box-shadow, transform;
-  /* Estilo botón 3D - gris con efecto elevado */
-  background: linear-gradient(to bottom, #f5f5f5 0%, #e5e5e5 50%, #d4d4d4 100%);
-  color: #525252;
-  border-top-color: #fafafa;
-  border-left-color: #fafafa;
-  border-right-color: #a3a3a3;
-  box-shadow:
-    inset 1px 1px 0 rgba(255, 255, 255, 0.9),
-    inset -1px 0 0 rgba(0, 0, 0, 0.15),
-    0 2px 4px rgba(0, 0, 0, 0.1);
+  min-width: 4em;
 }
 
-/* Tab activo - Azul brillante, más grande y prominente */
-.xp-tab.active {
-  padding: 14px 26px;
-  padding-bottom: 16px;
-  margin-bottom: -1px;
-  font-size: 16px;
-  min-height: 48px;
-  z-index: 2;
+.festi-row .festi-ciudad {
   font-weight: bold;
-  /* Azul XP brillante */
-  background: linear-gradient(to bottom, #60a5fa 0%, #3b82f6 40%, #2563eb 100%);
-  color: #ffffff;
-  border-color: #1d4ed8;
-  border-top-color: #93c5fd;
-  border-left-color: #93c5fd;
-  border-right-color: #1e40af;
-  box-shadow:
-    inset 1px 1px 0 rgba(255, 255, 255, 0.4),
-    inset -1px 0 0 rgba(0, 0, 0, 0.2),
-    0 -2px 8px rgba(59, 130, 246, 0.3);
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  color: #4b5563;
+  white-space: nowrap;
+  min-width: 6em;
 }
 
-/* Contador de eventos dentro de la pestaña: "Conciertos (6)" */
-.xp-tab-count {
-  margin-left: 0.3em;
-  font-weight: bold;
-  opacity: 0.7;
+.festi-row .festi-sala {
+  flex: 1;
+  min-width: 0;
 }
 
-.xp-tab.active .xp-tab-count {
-  opacity: 1;
+.festi-row .festi-link {
+  color: #1d4ed8;
+  text-decoration: underline;
+  white-space: nowrap;
 }
 
-/* Tab hover (no activo) - efecto de elevación */
-.xp-tab:not(.active):hover {
-  background: linear-gradient(to bottom, #dbeafe 0%, #bfdbfe 50%, #93c5fd 100%);
-  color: #1e40af;
-  border-top-color: #e0f2fe;
-  border-left-color: #e0f2fe;
-  border-right-color: #3b82f6;
-  transform: translateY(-2px);
-  box-shadow:
-    inset 1px 1px 0 rgba(255, 255, 255, 0.9),
-    inset -1px 0 0 rgba(0, 0, 0, 0.1),
-    0 4px 8px rgba(59, 130, 246, 0.2);
+.festi-row .festi-link:hover {
+  color: #1e3a8a;
 }
 
-/* Tab click/active state */
-.xp-tab:not(.active):active {
-  transform: translateY(0);
-  background: linear-gradient(to bottom, #93c5fd 0%, #60a5fa 50%, #3b82f6 100%);
-  box-shadow:
-    inset 0 2px 4px rgba(0, 0, 0, 0.2);
-}
-
-/* Contenedor del contenido de tabs */
-.xp-tab-content {
-  background: #f5f5f5;
-  border: 1px solid #808080;
-  border-top-color: #808080;
-  position: relative;
-  box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #dfdfdf;
-}
-
-/* Panel de contenido individual */
-.xp-tab-panel {
-  display: none;
-  padding: 8px;
-}
-
-.xp-tab-panel.active {
-  display: block;
-}
-
-/* En móvil cada píxel de ancho cuenta para que la fila respire */
-@container concert-list (max-width: 550px) {
-  .xp-tab-panel {
-    padding: 5px;
+/* En contenedores estrechos la fila se parte en dos líneas, como .concert-row */
+@container concert-list (max-width: 400px) {
+  .festi-row {
+    flex-wrap: wrap;
+    gap: 0.35rem 0.5rem;
+    font-size: 0.75rem;
   }
-}
-
-/* Responsive tabs con container queries.
-   En contenedores estrechos se recorta el padding horizontal para que quepan
-   las dos pestañas, pero NO la altura ni el tamaño de letra: son el objetivo
-   táctil principal de la vista.
-   Cada bloque tiene que repetir .xp-tab.active — un `.xp-tab` suelto (0,1,0)
-   no gana a `.xp-tab.active` (0,2,0) por mucho que vaya después. */
-@container concert-list (max-width: 340px) {
-  .xp-tab {
-    padding: 11px 10px;
-    font-size: 13px;
-    margin-right: 3px;
-  }
-  .xp-tab.active {
-    padding: 13px 12px;
-    padding-bottom: 15px;
-    font-size: 14px;
-  }
-}
-
-@container concert-list (min-width: 341px) and (max-width: 470px) {
-  .xp-tab {
-    padding: 11px 14px;
-    font-size: 14px;
-    margin-right: 3px;
-  }
-  .xp-tab.active {
-    padding: 13px 16px;
-    padding-bottom: 15px;
-    font-size: 15px;
-  }
-}
-
-@container concert-list (min-width: 471px) and (max-width: 700px) {
-  .xp-tab {
-    padding: 12px 18px;
-    font-size: 15px;
-  }
-  .xp-tab.active {
-    padding: 14px 22px;
-    padding-bottom: 16px;
-    font-size: 16px;
-  }
-}
-
-@container concert-list (min-width: 701px) {
-  .xp-tab {
-    padding: 13px 28px;
-    font-size: 16px;
-    min-height: 48px;
-  }
-  .xp-tab.active {
-    padding: 15px 32px;
-    padding-bottom: 17px;
-    font-size: 17px;
-    min-height: 52px;
+  .festi-row .festi-sala {
+    flex-basis: 100%;
   }
 }
 
@@ -1658,13 +1524,6 @@ body {
   right: auto !important;
 }
 
-/* Poster: derecha del área de ventanas (65vw a 100vw) */
-.landscape-mobile .mobile-window-welcome-poster {
-  left: calc(65vw - 2px) !important;
-  right: 4px !important;
-  width: calc(35vw - 6px) !important;
-  top: 4px !important;
-}
 
 /* Contenido de ventanas se adapta a altura completa */
 .landscape-mobile .mobile-window-initial .window-content {

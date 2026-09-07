@@ -51,7 +51,7 @@ export function WinterTourNotificationBanner({
   }, [])
 
   const handleOpen = useCallback(() => {
-    router.push("/conciertos?tab=conciertos")
+    router.push("/conciertos")
     handleDismiss()
   }, [router, handleDismiss])
 
@@ -91,7 +91,8 @@ export function WinterTourNotificationBanner({
           />
         </div>
         <div className="y2k-notification-message">
-          <span className="y2k-notification-text">La gira de invierno</span>
+          <span className="y2k-notification-sender">La gira de Nadie</span>{" "}
+          <span className="y2k-notification-text">· salas 2026</span>
         </div>
       </div>
 
