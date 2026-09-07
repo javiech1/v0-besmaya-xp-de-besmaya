@@ -35,10 +35,9 @@ export function ConcertNotificationBanner({ nadieVisible, albumVisible = false, 
   isMobileRef.current = isMobile
   const cancelledRef = useRef(false)
 
-  // Helper: fetch event data from cache or Supabase
-  const getEventData = useCallback(async () => {
+  // Helper: fetch upcoming concerts from cache or Supabase
+  const getConcerts = useCallback(async () => {
     let concerts: Event[] = fallbackConcerts
-    let festivals: Event[] = []
 
     try {
       const cachedConcerts = getFromCache<Event[]>('concerts_cache')
@@ -54,47 +53,29 @@ export function ConcertNotificationBanner({ nadieVisible, albumVisible = false, 
       }
     } catch { /* Use fallback */ }
 
-    try {
-      const cachedFestivals = getFromCache<Event[]>('festivals_cache')
-      if (cachedFestivals) {
-        festivals = cachedFestivals
-      } else {
-        const supabase = createClient()
-        const { data, error } = await supabase.from("festis").select("*")
-        if (!error && data) {
-          festivals = data
-          setToCache('festivals_cache', data)
-        }
-      }
-    } catch { /* No festivals */ }
-
     const today = new Date()
     today.setHours(0, 0, 0, 0)
     // La notificación solo avisa de bolos futuros; los pasados se siguen
     // guardando pero no se anuncian.
-    return {
-      concerts: concerts.filter(c => eventDate(c) >= today),
-      festivals: festivals.filter(f => eventDate(f) >= today),
-    }
+    return concerts.filter(c => eventDate(c) >= today)
   }, [])
 
-  // Helper: given a location, find nearby events and show notification
+  // Helper: given a location, find nearby concerts and show notification.
+  // Solo salas: los festivales no entran en el "cerca de ti".
   const processLocation = useCallback(async (location: { lat: number; lon: number }) => {
     if (cancelledRef.current) return false
-    const { concerts, festivals } = await getEventData()
+    const concerts = await getConcerts()
     if (cancelledRef.current) return false
 
-    const nearbyConcerts = findAllNearbyConcerts(location.lat, location.lon, concerts, 100)
-    const nearbyFestivals = findAllNearbyConcerts(location.lat, location.lon, festivals, 100)
-    const allNearby = [...nearbyConcerts, ...nearbyFestivals]
+    const nearby = findAllNearbyConcerts(location.lat, location.lon, concerts, 100)
 
-    if (allNearby.length > 0) {
-      const nearbyCities = [...new Set(allNearby.map(r => r.concert.ciudad))]
+    if (nearby.length > 0) {
+      const nearbyCities = [...new Set(nearby.map(r => r.concert.ciudad))]
       try { sessionStorage.setItem("nearby_concert_cities", JSON.stringify(nearbyCities)) } catch {}
-      return true // found nearby events
+      return true // found nearby concerts
     }
-    return false // no nearby events
-  }, [getEventData])
+    return false // no nearby concerts
+  }, [getConcerts])
 
   // Helper: show the notification with a delay relative to mount time
   const showWithDelay = useCallback((notificationMode: "nearby" | "gira") => {

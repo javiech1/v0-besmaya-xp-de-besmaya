@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react"
 import { createClient } from "@/lib/supabase/client"
 import { getFromCache, setToCache, sortByFechaChronologically, eventDate } from "@/lib/cache"
 import Link from "next/link"
-import { useRouter, useSearchParams } from "next/navigation"
+import { useRouter } from "next/navigation"
 import { useClock } from "@/hooks/useClock"
 import { Taskbar } from "@/components/Taskbar"
 import { getUserLocation, findAllNearbyConcerts, checkGeolocationPermission, getBrowserLocation } from "@/lib/geolocation"
@@ -20,7 +20,6 @@ interface Event {
 
 type Concert = Event
 type Festival = Event
-type TabType = 'conciertos' | 'festivales'
 
 const fallbackConcerts: Concert[] = []
 
@@ -89,10 +88,7 @@ function PastEvents({ events, label }: { events: Event[]; label: string }) {
 
 export default function ConciertosPage() {
   const time = useClock()
-  const searchParams = useSearchParams()
-  const initialTab: TabType = searchParams?.get('tab') === 'festivales' ? 'festivales' : 'conciertos'
   const [isStartMenuOpen, setIsStartMenuOpen] = useState(false)
-  const [activeTab, setActiveTab] = useState<TabType>(initialTab)
   // `concerts`/`festivals` son SOLO los próximos: contadores, orden por cercanía
   // y notificaciones siguen mirando exactamente lo mismo que antes.
   const [concerts, setConcerts] = useState<Concert[]>([])
@@ -158,8 +154,8 @@ export default function ConciertosPage() {
       }
 
       if (location && !cancelled) {
-        const allEvents = [...concerts, ...festivals]
-        const results = findAllNearbyConcerts(location.lat, location.lon, allEvents, 100)
+        // Solo salas: los festivales son una cola discreta y no compiten por el "cerca de ti"
+        const results = findAllNearbyConcerts(location.lat, location.lon, concerts, 100)
         if (results.length > 0) {
           const cities = [...new Set(results.map(r => r.concert.ciudad))]
           setNearbyCities(cities)
@@ -191,20 +187,11 @@ export default function ConciertosPage() {
     return [...nearby, ...rest]
   }, [concerts, nearbyCitiesLower])
 
-  // Same for festivals
-  const displayFestivals = useMemo(() => {
-    if (nearbyCitiesLower.length === 0) return festivals
-    const nearby: Festival[] = []
-    const rest: Festival[] = []
-    for (const festival of festivals) {
-      if (nearbyCitiesLower.includes(festival.ciudad.toLowerCase())) {
-        nearby.push(festival)
-      } else {
-        rest.push(festival)
-      }
-    }
-    return [...nearby, ...rest]
-  }, [festivals, nearbyCitiesLower])
+  // Todo lo que ya pasó junto en un bloque: salas y festivales, del más reciente atrás
+  const pastEvents = useMemo(
+    () => sortByFechaChronologically([...pastConcerts, ...pastFestivals]).reverse(),
+    [pastConcerts, pastFestivals],
+  )
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -301,104 +288,66 @@ export default function ConciertosPage() {
             </button>
           </div>
 
-          {/* Tabs and content with container query */}
+          {/* Una sola lista: las salas */}
           <div
-            className="p-1 sm:p-3 md:p-6 pb-0 flex-1 flex flex-col overflow-hidden"
+            className="p-1 sm:p-3 md:p-6 flex-1 flex flex-col overflow-auto"
             style={{ containerType: 'inline-size', containerName: 'concert-list' }}
           >
-            {/* XP Tabs */}
-            <div className="xp-tabs-container flex-shrink-0">
-              <button
-                className={`xp-tab ${activeTab === 'conciertos' ? 'active' : ''}`}
-                onClick={() => setActiveTab('conciertos')}
-              >
-                Conciertos
-                {!isLoading && <span className="xp-tab-count">({displayConcerts.length})</span>}
-              </button>
-              <button
-                className={`xp-tab ${activeTab === 'festivales' ? 'active' : ''}`}
-                onClick={() => setActiveTab('festivales')}
-              >
-                Festivales
-                {!isFestivalsLoading && <span className="xp-tab-count">({displayFestivals.length})</span>}
-              </button>
+            {isLoading ? (
+              <div className="grid gap-2 sm:gap-3 md:gap-4">
+                {[...Array(5)].map((_, i) => (
+                  <div key={i} className="concert-row concert-row-skeleton animate-pulse">
+                    <div className="h-4 w-12 bg-gray-300 rounded" />
+                    <div className="h-4 w-16 bg-gray-300 rounded" />
+                    <div className="h-4 w-20 bg-gray-200 rounded flex-1" />
+                    <div className="h-6 w-14 bg-green-200 rounded" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="grid gap-2 sm:gap-3 md:gap-4">
+                {displayConcerts.map((concert) => (
+                  <EventRow
+                    key={concert.id}
+                    event={concert}
+                    isNearby={nearbyCitiesLower.includes(concert.ciudad.toLowerCase())}
+                  />
+                ))}
+              </div>
+            )}
+
+            <div className="mt-4 sm:mt-6 text-center">
+              <p className="text-gray-600 text-xs sm:text-sm italic">Muchos más por confirmar</p>
             </div>
 
-            {/* Tab content */}
-            <div className="xp-tab-content flex-1 overflow-auto">
-              {/* Panel de Conciertos */}
-              <div className={`xp-tab-panel ${activeTab === 'conciertos' ? 'active' : ''}`}>
-                {isLoading ? (
-                  <div className="grid gap-2 sm:gap-3 md:gap-4">
-                    {[...Array(5)].map((_, i) => (
-                      <div key={i} className="concert-row concert-row-skeleton animate-pulse">
-                        <div className="h-4 w-12 bg-gray-300 rounded" />
-                        <div className="h-4 w-16 bg-gray-300 rounded" />
-                        <div className="h-4 w-20 bg-gray-200 rounded flex-1" />
-                        <div className="h-6 w-14 bg-green-200 rounded" />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="grid gap-2 sm:gap-3 md:gap-4">
-                    {displayConcerts.map((concert) => (
-                      <EventRow
-                        key={concert.id}
-                        event={concert}
-                        isNearby={nearbyCitiesLower.includes(concert.ciudad.toLowerCase())}
-                      />
-                    ))}
-                  </div>
-                )}
-                <div className="mt-4 sm:mt-6 text-center">
-                  <p className="text-gray-600 text-xs sm:text-sm italic">Muchos más por confirmar</p>
-                  {!isFestivalsLoading && displayFestivals.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('festivales')}
-                      className="mt-3 text-blue-700 hover:text-blue-900 underline font-bold text-sm sm:text-base"
-                    >
-                      Ver los {displayFestivals.length} festivales →
-                    </button>
-                  )}
+            {/* Cola de festivales: lo que queda antes de la gira, en voz baja.
+                Se vacía sola en cuanto pasen las fechas. */}
+            {!isFestivalsLoading && festivals.length > 0 && (
+              <div className="festi-tail">
+                <p className="festi-tail-label">Antes de la gira</p>
+                <div className="flex flex-col gap-2">
+                  {festivals.map((festival) => (
+                    <div key={festival.id} className="festi-row">
+                      <span className="festi-fecha">{festival.fecha}</span>
+                      <span className="festi-ciudad">{festival.ciudad}</span>
+                      <span className="festi-sala">{festival.sala}</span>
+                      <a
+                        href={festival.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="festi-link"
+                      >
+                        entradas
+                      </a>
+                    </div>
+                  ))}
                 </div>
-                {!isLoading && <PastEvents events={pastConcerts} label="Ya pasaron" />}
               </div>
+            )}
 
-              {/* Panel de Festivales */}
-              <div className={`xp-tab-panel ${activeTab === 'festivales' ? 'active' : ''}`}>
-                {isFestivalsLoading ? (
-                  <div className="grid gap-2 sm:gap-3 md:gap-4">
-                    {[...Array(3)].map((_, i) => (
-                      <div key={i} className="concert-row concert-row-skeleton animate-pulse">
-                        <div className="h-4 w-12 bg-gray-300 rounded" />
-                        <div className="h-4 w-16 bg-gray-300 rounded" />
-                        <div className="h-4 w-20 bg-gray-200 rounded flex-1" />
-                        <div className="h-6 w-14 bg-green-200 rounded" />
-                      </div>
-                    ))}
-                  </div>
-                ) : festivals.length > 0 ? (
-                  <div className="grid gap-2 sm:gap-3 md:gap-4">
-                    {displayFestivals.map((festival) => (
-                      <EventRow
-                        key={festival.id}
-                        event={festival}
-                        isNearby={nearbyCitiesLower.includes(festival.ciudad.toLowerCase())}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-8">
-                    <p className="text-gray-600 text-sm">No hay festivales confirmados todavía</p>
-                  </div>
-                )}
-                <div className="mt-4 sm:mt-6 text-center">
-                  <p className="text-gray-600 text-xs sm:text-sm italic">Más festivales por confirmar</p>
-                </div>
-                {!isFestivalsLoading && <PastEvents events={pastFestivals} label="Ya pasaron" />}
-              </div>
-            </div>
+            {!isLoading && !isFestivalsLoading && (
+              <PastEvents events={pastEvents} label="Ya pasaron" />
+            )}
           </div>
         </div>
       </div>
@@ -455,7 +404,7 @@ export default function ConciertosPage() {
       {/* Windows XP Taskbar */}
       <Taskbar time={time} onStartClick={toggleStartMenu} startDisabled>
         <div className="xp-taskbar-buttons">
-          <button className="xp-taskbar-btn active">La gira de Nadie - Tour Dates</button>
+          <button className="xp-taskbar-btn active">La gira de Nadie</button>
         </div>
       </Taskbar>
     </div>
