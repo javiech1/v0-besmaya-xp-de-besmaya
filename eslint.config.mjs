@@ -6,7 +6,7 @@ import nextCoreWebVitals from "eslint-config-next/core-web-vitals"
 // produccion; las dejamos como warning (visibles, no bloquean el lint) para
 // ir limpiandolas sin frenar el desarrollo. El codigo nuevo si deberia evitarlas.
 const config = [
-  { ignores: [".next/**", "node_modules/**", "supabase/**", "**/* 2.*"] },
+  { ignores: [".next/**", "node_modules/**", "supabase/**", ".claude/**", "**/* 2.*"] },
   ...nextCoreWebVitals,
   {
     rules: {
