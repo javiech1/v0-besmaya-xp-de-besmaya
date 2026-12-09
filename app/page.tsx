@@ -927,7 +927,7 @@ export default function BesmayaDesktop() {
         .map((windowItem) => (
           <div
             key={windowItem.id}
-            className={`window ${windowItem.isMaximized ? 'maximized' : ''} ${!isDesktop ? 'mobile-window' : ''}`}
+            className={`window ${windowItem.isMaximized ? 'maximized' : ''} ${!isDesktop ? 'mobile-window' : ''} ${!isDesktop && windowItem.id === 'cartel' ? 'mobile-window-fit' : ''}`}
             style={isDesktop ? {
               left: windowItem.x,
               top: windowItem.y,
@@ -1089,9 +1089,10 @@ export default function BesmayaDesktop() {
       )}
 
       {/* Notificaciones: entradas del próximo concierto, el disco y el fin de
-          la gira. La pila flex las coloca por altura real. En móvil van arriba a
-          la izquierda para no tapar los botones de la ventana del cartel. */}
-      <div className={`y2k-notification-stack ${!isDesktop ? "y2k-notification-stack-mobile" : ""}`}>
+          la gira. La pila flex las coloca por altura real. Solo en escritorio:
+          en móvil tapaban el cartel, que ya anuncia el concierto. */}
+      {isDesktopDetermined && isDesktop && (
+      <div className="y2k-notification-stack">
         {destacado?.link && (
           <SystemNotification
             storageKey="besmaya_friends_notification_shown"
@@ -1115,6 +1116,7 @@ export default function BesmayaDesktop() {
           delay={600}
         />
       </div>
+      )}
 
       <Taskbar time={time} onStartClick={toggleStartMenu} showSocialLinks>
           {/* Indicadores de ventanas en móvil */}

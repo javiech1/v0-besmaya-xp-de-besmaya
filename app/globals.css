@@ -1788,6 +1788,57 @@ body {
   flex-shrink: 0;
 }
 
+/* Movil: la ventana del cartel no va a pantalla completa como las demas, mide
+   lo que el cartel y su boton y queda centrada en el hueco sobre la barra de
+   tareas (top/bottom + fit-content + margin auto). El cartel sale lo mas grande
+   que quepa entero: o todo el ancho, o el alto libre menos el marco de la
+   ventana (--cartel-chrome: cabecera, bordes, padding, hueco y boton). */
+.mobile-window.mobile-window-fit {
+  --cartel-chrome: 102px;
+  --cartel-taskbar: 48px;
+  right: 0 !important;
+  bottom: calc(var(--cartel-taskbar) * var(--taskbar-visible, 1));
+  width: fit-content !important;
+  height: fit-content !important;
+  margin: auto;
+}
+
+.landscape-mobile .mobile-window.mobile-window-fit {
+  --cartel-chrome: 106px;
+  --cartel-taskbar: 36px;
+  left: 30vw !important;
+  width: fit-content !important;
+  height: fit-content !important;
+}
+
+.mobile-window.mobile-window-fit .window-content,
+.landscape-mobile .mobile-window.mobile-window-fit .window-content {
+  height: auto !important;
+  overflow: hidden;
+}
+
+.mobile-window-fit .cartel-ventana {
+  height: auto;
+}
+
+.mobile-window-fit .cartel-ventana-poster img {
+  /* proporcion del cartel: 1600x2000 */
+  width: min(
+    calc(100vw - 14px),
+    calc((var(--app-height, 100dvh) - var(--cartel-taskbar) * var(--taskbar-visible, 1) - var(--cartel-chrome)) * 0.8)
+  );
+  max-width: none;
+  max-height: none;
+  height: auto;
+}
+
+.landscape-mobile .mobile-window-fit .cartel-ventana-poster img {
+  width: min(
+    calc(70vw - 14px),
+    calc((var(--app-height, 100dvh) - var(--cartel-taskbar) * var(--taskbar-visible, 1) - var(--cartel-chrome)) * 0.8)
+  );
+}
+
 /* ================================================
    GIRA DE NADIE TERMINADA
    Toda la lista es pasado: se atenua menos que un bolo pasado suelto
@@ -1969,14 +2020,4 @@ body {
 .landscape-mobile .y2k-notification-stack {
   top: 6px;
   right: 6px;
-}
-
-/* Movil: pegadas arriba, pero a la izquierda. La ventana de Conciertos se
-   abre a pantalla completa y sus botones de cerrar/minimizar estan arriba a
-   la derecha: asi solo tapan el titulo. */
-.y2k-notification-stack.y2k-notification-stack-mobile {
-  top: calc(var(--app-offset-top, 0px) + 6px);
-  left: 6px;
-  right: auto;
-  align-items: flex-start;
 }
