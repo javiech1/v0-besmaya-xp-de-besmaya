@@ -7,13 +7,11 @@ import { useClock } from "@/hooks/useClock"
 import { Taskbar } from "@/components/Taskbar"
 import { MusicaContent } from "@/components/windows/MusicaWindow"
 import { BioContent } from "@/components/windows/BioWindow"
-import { WinterTourContent } from "@/components/windows/WinterTourWindow"
-import { AlbumContent } from "@/components/windows/AlbumWindow"
+import { CartelContent } from "@/components/windows/CartelWindow"
+import { conciertoDestacado } from "@/lib/conciertos"
 import { MuroContent } from "@/components/windows/MuroWindow"
 
-import { ConcertNotificationBanner } from "@/components/ConcertNotificationBanner"
-import { AlbumNotificationBanner } from "@/components/AlbumNotificationBanner"
-import { WinterTourNotificationBanner } from "@/components/WinterTourNotificationBanner"
+import { SystemNotification } from "@/components/SystemNotification"
 import { Screensaver } from "@/components/Screensaver"
 import { BSOD } from "@/components/BSOD"
 import { MiPCContent } from "@/components/windows/MiPCWindow"
@@ -57,59 +55,43 @@ const MIN_WINDOW_H = 200
 // Altura del taskbar XP
 const TASKBAR_HEIGHT = 40
 
+// Tienda de merch y disco en Acqustic
+const TIENDA_URL = "https://acqustic-platform.sumupstore.com/categoria/besmaya"
+
 // Key used to persist open window IDs across navigations
 const OPEN_WINDOWS_KEY = "open_window_ids"
 
-// Escritorio: cartel de la gira, álbum y muro, centrados como un bloque.
-const DESKTOP_GAP = 20
-// Alto del marco de una ventana "auto" (cabecera + márgenes + padding + botón).
-const WINDOW_CHROME = 128
-// Proporción del cartel (2174x2700).
-const CARTEL_RATIO = 2700 / 2174
-// El cartel no se centra en vertical: centrado quedaría en ~y=118 y se metería
-// bajo la fila de iconos (~165px de alto). A 200 la despeja en pantallas anchas;
-// si los iconos envuelven a dos filas se solapan, como ya pasaba antes.
-const GIRA_TOP = 200
-const MURO_HEIGHT = 500
+// Alto del marco de la ventana del cartel (cabecera + márgenes + padding + botón).
+const CARTEL_CHROME = 128
+// Proporción del cartel destacado (1600x2000).
+const CARTEL_RATIO = 2000 / 1600
+// El cartel es más estrecho que la ventana: bordes, márgenes y padding laterales.
+const CONTENT_INSET = 38
+// Alto aproximado de la ventana Mi PC con todo su contenido.
+const MI_PC_HEIGHT = 480
 
 type Placement = { x: number; y: number; width: number; height: number | "auto" }
 
 // Única fuente de las posiciones del escritorio: la usan la creación inicial,
-// el cambio de modo móvil<->escritorio y la restauración tras volver de /conciertos.
+// el cambio de modo móvil<->escritorio, la restauración al volver de otra
+// página y abrir la ventana de nuevo.
+// Al entrar solo se abre la ventana del cartel, centrada y del tamaño justo
+// para que el cartel entero y el botón de entradas quepan en pantalla. Si aun
+// así no cabe (pantalla muy baja, o el usuario la achica), el cartel encoge
+// por CSS (`.cartel-ventana`): nunca se corta.
 function desktopLayout(screenWidth: number, screenHeight: number): Record<string, Placement> {
   const scale = screenWidth < 1024 ? Math.max(0.75, screenWidth / 1024) : 1
-  const giraWidth = Math.min(400, screenWidth * 0.28) * scale
-  const albumWidth = Math.min(300, screenWidth * 0.21) * scale
-  const muroWidth = Math.min(380, screenWidth * 0.27) * scale
-
-  const totalWidth = giraWidth + albumWidth + muroWidth + DESKTOP_GAP * 2
-  const startX = Math.max(DESKTOP_GAP, (screenWidth - totalWidth) / 2)
-  const centerY = (screenHeight - TASKBAR_HEIGHT) / 2
-
-  const clampY = (y: number, height: number) =>
-    Math.max(20, Math.min(y, screenHeight - height - TASKBAR_HEIGHT - 20))
-
-  const giraHeight = giraWidth * CARTEL_RATIO + WINDOW_CHROME
-  const albumHeight = albumWidth + WINDOW_CHROME
+  const available = screenHeight - TASKBAR_HEIGHT - 40
+  const maxPorAlto = (available - CARTEL_CHROME) / CARTEL_RATIO + CONTENT_INSET
+  const width = Math.max(MIN_WINDOW_W, Math.min(420, screenWidth * 0.32 * scale, maxPorAlto))
+  const height = Math.max(MIN_WINDOW_H, Math.min((width - CONTENT_INSET) * CARTEL_RATIO + CARTEL_CHROME, available))
 
   return {
-    "gira-invierno": {
-      x: startX,
-      y: clampY(GIRA_TOP, giraHeight),
-      width: giraWidth,
-      height: "auto",
-    },
-    album: {
-      x: startX + giraWidth + DESKTOP_GAP,
-      y: clampY(centerY - albumHeight / 2, albumHeight),
-      width: albumWidth,
-      height: "auto",
-    },
-    muro: {
-      x: startX + giraWidth + DESKTOP_GAP + albumWidth + DESKTOP_GAP,
-      y: clampY(centerY - MURO_HEIGHT / 2, MURO_HEIGHT),
-      width: muroWidth,
-      height: MURO_HEIGHT,
+    cartel: {
+      x: Math.max(0, (screenWidth - width) / 2),
+      y: Math.max(0, (screenHeight - TASKBAR_HEIGHT - height) / 2),
+      width,
+      height,
     },
   }
 }
@@ -134,7 +116,6 @@ export default function BesmayaDesktop() {
   const [isLandscapeMobile, setIsLandscapeMobile] = useState(false)
   const [hasFinePointer, setHasFinePointer] = useState(false)
   const [initialWindowsCreated, setInitialWindowsCreated] = useState(false)
-  const [albumNotificationVisible, setAlbumNotificationVisible] = useState(true)
   const [isScreensaverActive, setIsScreensaverActive] = useState(false)
   const [bsodTrigger, setBsodTrigger] = useState<string | null>(null)
   const screensaverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -146,8 +127,7 @@ export default function BesmayaDesktop() {
   // Helper: build window title & content from an ID
   const windowMeta = useMemo(() => {
     const meta: Record<string, { title: string; content: React.ReactNode }> = {
-      "gira-invierno": { title: "La gira de Nadie", content: <WinterTourContent /> },
-      "album": { title: "La vida de Nadie", content: <AlbumContent /> },
+      "cartel": { title: conciertoDestacado()?.evento ?? "Conciertos", content: <CartelContent /> },
       "muro": { title: "El Muro de Nadie", content: <MuroContent /> },
       "musica": { title: "Música", content: <MusicaContent /> },
       "bio": { title: "Bio", content: <BioContent /> },
@@ -225,14 +205,14 @@ export default function BesmayaDesktop() {
     }
   }, [])
 
-  // El icono y el menú Inicio navegan a /conciertos con router.push, que descarga
-  // el chunk al pulsar. En móvil no hay ventanas abiertas,
-  // así que sin esto no hay prefetch por ninguna vía.
+  // Los iconos y el menú Inicio navegan a /conciertos y /gira-de-nadie con
+  // router.push, que descarga el chunk al pulsar: sin esto no hay prefetch.
   useEffect(() => {
     router.prefetch("/conciertos")
+    router.prefetch("/gira-de-nadie")
   }, [router])
 
-  // Persist open window IDs to sessionStorage so they survive navigation to /conciertos
+  // Persist open window IDs to sessionStorage so they survive navigation to /conciertos or /gira-de-nadie
   useEffect(() => {
     if (!initialWindowsCreated) return
     try {
@@ -256,12 +236,17 @@ export default function BesmayaDesktop() {
         if (w.isMaximized) {
           return { ...w, x: 0, y: 0, width: vw, height: vh - TASKBAR_HEIGHT }
         }
-        const windowHeight = typeof w.height === "number" ? w.height : 400
-        const maxX = Math.max(0, vw - w.width)
+        // Que ninguna ventana quede más grande que la pantalla
+        const width = Math.min(w.width, vw)
+        const height = typeof w.height === "number" ? Math.min(w.height, vh - TASKBAR_HEIGHT) : w.height
+        const windowHeight = typeof height === "number" ? height : 400
+        const maxX = Math.max(0, vw - width)
         const maxY = Math.max(0, vh - windowHeight - TASKBAR_HEIGHT)
 
         return {
           ...w,
+          width,
+          height,
           x: Math.max(0, Math.min(w.x, maxX)),
           y: Math.max(0, Math.min(w.y, maxY)),
         }
@@ -459,28 +444,24 @@ export default function BesmayaDesktop() {
     const screenWidth = typeof window !== "undefined" ? window.innerWidth : 1024
     const screenHeight = typeof window !== "undefined" ? window.innerHeight : 768
 
-    // En móvil: no abrir ventanas, usar notificaciones en su lugar
-    if (!isDesktop) {
-      setWindows([])
-      setNextZIndex(100)
-      setInitialWindowsCreated(true)
-      sessionStorage.setItem("initialWindowsCreated", "true")
-      return
+    // Al entrar solo se abre el cartel del próximo concierto, si lo hay.
+    // En móvil va a pantalla completa; en escritorio, centrada.
+    if (conciertoDestacado()) {
+      const placement: Placement = isDesktop
+        ? desktopLayout(screenWidth, screenHeight).cartel
+        : { x: 0, y: 0, width: screenWidth, height: "auto" }
+
+      setWindows([{
+        id: "cartel",
+        title: windowMeta.cartel.title,
+        content: windowMeta.cartel.content,
+        ...placement,
+        isMinimized: false,
+        zIndex: 101,
+        isInitial: true,
+      }])
+      setNextZIndex(102)
     }
-
-    // Desktop: cartel de la gira, álbum y muro
-    const layout = desktopLayout(screenWidth, screenHeight)
-    const initialWindows: WindowState[] = ["gira-invierno", "album", "muro"].map((id, i) => ({
-      id,
-      title: windowMeta[id].title,
-      content: windowMeta[id].content,
-      ...layout[id],
-      isMinimized: false,
-      zIndex: 101 + i,
-    }))
-
-    setWindows(initialWindows)
-    setNextZIndex(104)
     setInitialWindowsCreated(true)
     sessionStorage.setItem("initialWindowsCreated", "true")
   }, [isDesktop, isDesktopDetermined, initialWindowsCreated])
@@ -505,6 +486,14 @@ export default function BesmayaDesktop() {
     const scale = vw < 1024 ? Math.max(0.75, vw / 1024) : 1
 
     // Dimensiones base responsivas
+    // El cartel tiene su sitio fijo, el mismo que al entrar
+    const placement = isDesktop ? desktopLayout(vw, vh)[id] : undefined
+    if (placement) {
+      setWindows((prev) => [...prev, { id, title, content, ...placement, isMinimized: false, zIndex: nextZIndex, isInitial: true }])
+      setNextZIndex((prev) => prev + 1)
+      return
+    }
+
     let windowWidth: number
     let windowHeight: number
 
@@ -523,6 +512,11 @@ export default function BesmayaDesktop() {
     } else if (id === "torneo") {
       windowWidth = Math.min(420, vw * 0.45) * scale
       windowHeight = Math.min(560, vh * 0.72)
+    } else if (id === "mi-pc") {
+      // Se ajusta a su contenido (altura "auto" abajo); esto es su alto
+      // aproximado, para centrarla y que quepa entera en pantalla.
+      windowWidth = Math.min(440, vw * 0.4) * scale
+      windowHeight = Math.min(MI_PC_HEIGHT, vh - TASKBAR_HEIGHT)
     } else {
       windowWidth = Math.min(600, vw * 0.6) * scale
       windowHeight = Math.min(400, vh * 0.55)
@@ -548,7 +542,7 @@ export default function BesmayaDesktop() {
       x,
       y,
       width: windowWidth,
-      height: windowHeight,
+      height: id === "mi-pc" ? "auto" : windowHeight,
       isMinimized: false,
       zIndex: nextZIndex,
     }
@@ -633,7 +627,7 @@ export default function BesmayaDesktop() {
   const handleIconClick = (iconId: string) => {
     switch (iconId) {
       case "tienda":
-        window.open("https://acqustic-platform.sumupstore.com/categoria/besmaya", "_blank")
+        window.open(TIENDA_URL, "_blank")
         break
       case "musica":
         if (!isDesktop) {
@@ -652,6 +646,9 @@ export default function BesmayaDesktop() {
       case "conciertos":
         router.push("/conciertos")
         break
+      case "gira":
+        router.push("/gira-de-nadie")
+        break
       case "videos":
         window.open("https://www.youtube.com/@BESMAYA", "_blank")
         break
@@ -668,6 +665,9 @@ export default function BesmayaDesktop() {
     setSelectedIcon(null)
   }
 
+  // Concierto del cartel: lo anuncia su notificación mientras no haya pasado
+  const destacado = useMemo(() => conciertoDestacado(), [])
+
   const handleBSODDismiss = useCallback(() => {
     setBsodTrigger(null)
   }, [])
@@ -675,10 +675,6 @@ export default function BesmayaDesktop() {
   const toggleStartMenu = () => {
     setIsStartMenuOpen(!isStartMenuOpen)
   }
-
-  // Stable callbacks for notification banners to prevent animation replay
-  const handleAlbumDismiss = useCallback(() => setAlbumNotificationVisible(false), [])
-
 
   // Sync --app-height and --app-offset-top with visualViewport for mobile keyboard handling.
   // On iOS Safari, when the keyboard opens the browser scrolls the layout viewport down
@@ -825,8 +821,18 @@ export default function BesmayaDesktop() {
           className={`desktop-icon ${selectedIcon === "conciertos" ? "selected" : ""}`}
           onClick={() => handleIconClick("conciertos")}
         >
+          <div className="desktop-icon-image-wrapper">
+            <img src="/icons/entradas.svg" alt="Conciertos" />
+          </div>
+          <span>Conciertos</span>
+        </div>
+
+        <div
+          className={`desktop-icon ${selectedIcon === "gira" ? "selected" : ""}`}
+          onClick={() => handleIconClick("gira")}
+        >
           <div className="desktop-icon-image-wrapper icon-conciertos">
-            <img src="/icons/conciertos.png" alt="Conciertos" />
+            <img src="/icons/conciertos.png" alt="La gira de Nadie" />
           </div>
           <span>La gira de Nadie</span>
         </div>
@@ -921,7 +927,7 @@ export default function BesmayaDesktop() {
         .map((windowItem) => (
           <div
             key={windowItem.id}
-            className={`window ${windowItem.isMaximized ? 'maximized' : ''} ${!isDesktop ? (windowItem.isInitial ? `mobile-window-initial mobile-window-${windowItem.id}` : 'mobile-window') : ''}`}
+            className={`window ${windowItem.isMaximized ? 'maximized' : ''} ${!isDesktop ? 'mobile-window' : ''}`}
             style={isDesktop ? {
               left: windowItem.x,
               top: windowItem.y,
@@ -1041,14 +1047,24 @@ export default function BesmayaDesktop() {
                   router.push("/conciertos")
                 }}
               >
-                <img src="/icons/conciertos.png" alt="Conciertos" width={32} height={32} />
+                <img src="/icons/entradas.svg" alt="Conciertos" width={32} height={32} />
+                <span>Conciertos</span>
+              </div>
+
+              <div
+                className="start-menu-item flex items-center space-x-2 mb-2 cursor-pointer"
+                onClick={() => {
+                  router.push("/gira-de-nadie")
+                }}
+              >
+                <img src="/icons/conciertos.png" alt="La gira de Nadie" width={32} height={32} />
                 <span>La gira de Nadie</span>
               </div>
 
               <div
                 className="start-menu-item flex items-center space-x-2 mb-2 cursor-pointer"
                 onClick={() => {
-                  window.open("https://acqustic-platform.sumupstore.com/categoria/besmaya", "_blank")
+                  window.open(TIENDA_URL, "_blank")
                   setIsStartMenuOpen(false)
                 }}
               >
@@ -1072,26 +1088,32 @@ export default function BesmayaDesktop() {
         </div>
       )}
 
-      {/* Solo quedan dos notificaciones: merch y fechas. La pila flex las coloca
-          por altura real; `nadieVisible` va siempre a false porque ya no existe
-          la tarjeta de Nadie encima. */}
-      <div className="y2k-notification-stack">
-        <AlbumNotificationBanner
-          nadieVisible={false}
-          onDismiss={handleAlbumDismiss}
-        />
-        {!isDesktop ? (
-          <WinterTourNotificationBanner
-            nadieVisible={false}
-            albumVisible={albumNotificationVisible}
-          />
-        ) : (
-          <ConcertNotificationBanner
-            nadieVisible={false}
-            albumVisible={albumNotificationVisible}
-            isMobile={!isDesktop}
+      {/* Notificaciones: entradas del próximo concierto, el disco y el fin de
+          la gira. La pila flex las coloca por altura real. En móvil van arriba a
+          la izquierda para no tapar los botones de la ventana del cartel. */}
+      <div className={`y2k-notification-stack ${!isDesktop ? "y2k-notification-stack-mobile" : ""}`}>
+        {destacado?.link && (
+          <SystemNotification
+            storageKey="besmaya_friends_notification_shown"
+            icon="/icons/entradas.svg"
+            text="Entradas de Besmaya & Friends"
+            action={{ label: "comprar", onClick: () => window.open(destacado.link, "_blank", "noopener") }}
+            delay={300}
           />
         )}
+        <SystemNotification
+          storageKey="album_notification_shown"
+          icon="/icons/vinilo.png"
+          text="Ya disponible el álbum en físico"
+          action={{ label: "comprar", onClick: () => window.open(TIENDA_URL, "_blank", "noopener") }}
+          delay={450}
+        />
+        <SystemNotification
+          storageKey="gira_terminada_notification_shown"
+          icon="/icons/conciertos.png"
+          text="¡La gira de Nadie se ha acabado!"
+          delay={600}
+        />
       </div>
 
       <Taskbar time={time} onStartClick={toggleStartMenu} showSocialLinks>
@@ -1116,7 +1138,7 @@ export default function BesmayaDesktop() {
                   }}
                   title={w.title}
                 >
-                  <span className="text-xs">{w.id === 'gira-invierno' ? '🎫' : w.id === 'album' ? '💿' : w.id === 'muro' ? '🧱' : '📄'}</span>
+                  <span className="text-xs">{w.id === 'cartel' ? '🎫' : w.id === 'muro' ? '🧱' : '📄'}</span>
                 </button>
               ))}
             </div>
