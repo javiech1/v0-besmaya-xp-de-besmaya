@@ -212,64 +212,6 @@ body {
   animation: mobileWindowSlideUp 0.25s ease-out;
 }
 
-/* Mobile initial windows (ventanas iniciales - apiladas debajo de iconos) */
-.mobile-window-initial {
-  position: fixed !important;
-  left: 8px !important;
-  right: 8px !important;
-  width: calc(50vw - 12px) !important;
-  bottom: 56px !important;
-  top: auto !important;
-  height: auto !important;
-  max-height: 48vh !important;
-  min-width: unset !important;
-  border-radius: 8px !important;
-  animation: mobileWindowSlideUp 0.25s ease-out;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.3) !important;
-}
-
-/* Album - izquierda */
-.mobile-window-album {
-  left: 8px !important;
-  right: auto !important;
-}
-
-
-.mobile-window-initial .window-header {
-  border-radius: 8px 8px 0 0;
-  height: 32px;
-  padding: 0 6px;
-}
-
-.mobile-window-initial .window-title {
-  font-size: 10px !important;
-}
-
-.mobile-window-initial .window-control {
-  width: 22px;
-  height: 22px;
-  font-size: 12px;
-}
-
-.mobile-window-initial .window-content {
-  max-height: calc(48vh - 32px);
-  overflow-y: auto;
-  -webkit-overflow-scrolling: touch;
-  overscroll-behavior: contain;
-  padding: 0 !important;
-}
-
-/* Ajustar contenido de ventanas iniciales */
-.mobile-window-initial .window-content img {
-  max-height: calc(48vh - 36px) !important;
-  width: auto !important;
-  max-width: 100% !important;
-  object-fit: contain !important;
-  margin: 0 auto !important;
-  display: block !important;
-}
-
-
 .mobile-window .window-header {
   border-radius: 0;
   height: 44px;
@@ -301,7 +243,7 @@ body {
 }
 
 @media (max-width: 879px) {
-  .window:not(.mobile-window):not(.mobile-window-initial) {
+  .window:not(.mobile-window) {
     left: 5vw !important;
     top: 10vh !important;
     width: 95vw !important;
@@ -1508,35 +1450,6 @@ body {
   line-height: 1.1 !important;
 }
 
-/* Ventanas iniciales LADO A LADO en el área derecha (70% pantalla) */
-.landscape-mobile .mobile-window-initial {
-  position: fixed !important;
-  top: 4px !important;
-  height: calc(100dvh - 44px) !important;
-  max-height: calc(100dvh - 44px) !important;
-  bottom: auto !important;
-}
-
-/* Album: izquierda del área de ventanas (30vw a 65vw) */
-.landscape-mobile .mobile-window-album {
-  left: 30vw !important;
-  width: calc(35vw - 6px) !important;
-  right: auto !important;
-}
-
-
-/* Contenido de ventanas se adapta a altura completa */
-.landscape-mobile .mobile-window-initial .window-content {
-  max-height: calc(100% - 32px) !important;
-  overflow-y: auto !important;
-}
-
-.landscape-mobile .mobile-window-initial .window-content img {
-  max-height: calc(100dvh - 100px) !important;
-  width: auto !important;
-  max-width: 100% !important;
-}
-
 /* Ventanas fullscreen en landscape */
 .landscape-mobile .mobile-window {
   left: 30vw !important;
@@ -1772,92 +1685,6 @@ body {
   max-width: calc(100vw - 12px);
 }
 
-.landscape-mobile .y2k-notification-album {
-  top: 96px;
-}
-
-.landscape-mobile .y2k-notification-album.y2k-notification-album-top {
-  top: 6px;
-}
-
-.landscape-mobile .y2k-notification-concert {
-  top: 96px;
-}
-
-.landscape-mobile .y2k-notification-concert.y2k-notification-top {
-  top: 6px;
-}
-
-.landscape-mobile .y2k-notification-concert.y2k-notification-concert-below-album {
-  top: 180px;
-}
-
-.landscape-mobile .y2k-notification-concert.y2k-notification-concert-below-album.y2k-notification-album-top {
-  top: 96px;
-}
-
-/* ================================================
-   ALBUM NOTIFICATION BANNER - offset below Nadie
-   ================================================ */
-
-.y2k-notification-album {
-  top: 100px;
-  transition: top 0.35s ease;
-}
-
-/* When Nadie notification is dismissed, slide up to top position */
-.y2k-notification-album.y2k-notification-album-top {
-  top: 10px;
-}
-
-@media (max-width: 639px) {
-  .y2k-notification-album {
-    top: 90px;
-  }
-  .y2k-notification-album.y2k-notification-album-top {
-    top: 6px;
-  }
-}
-
-/* ================================================
-   CONCERT NOTIFICATION BANNER - offset below Nadie
-   ================================================ */
-
-.y2k-notification-concert {
-  top: 100px;
-  transition: top 0.35s ease;
-}
-
-/* When Nadie notification is dismissed, slide up to top position */
-.y2k-notification-concert.y2k-notification-top {
-  top: 10px;
-}
-
-/* When album notification is above (mobile only) */
-.y2k-notification-concert.y2k-notification-concert-below-album {
-  top: 190px;
-}
-
-/* Album above but nadie dismissed */
-.y2k-notification-concert.y2k-notification-concert-below-album.y2k-notification-album-top {
-  top: 100px;
-}
-
-@media (max-width: 639px) {
-  .y2k-notification-concert {
-    top: 90px;
-  }
-  .y2k-notification-concert.y2k-notification-top {
-    top: 6px;
-  }
-  .y2k-notification-concert.y2k-notification-concert-below-album {
-    top: 175px;
-  }
-  .y2k-notification-concert.y2k-notification-concert-below-album.y2k-notification-album-top {
-    top: 90px;
-  }
-}
-
 /* ================================================
    NEARBY CONCERT HIGHLIGHT
    Visual indicator for concert near user location
@@ -1919,6 +1746,74 @@ body {
 
 .concert-row-past .concert-btn:hover {
   background-color: #9ca3af;
+}
+
+/* ================================================
+   VENTANA DEL CARTEL
+   El cartel nunca se corta: ocupa el alto que deja el boton y encoge
+   (manteniendo proporcion) si la ventana es mas pequena. Funciona igual
+   en escritorio (alto fijado por JS o al redimensionar) y en movil
+   (ventana a pantalla completa).
+   ================================================ */
+
+.cartel-ventana {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.cartel-ventana-poster {
+  flex: 0 1 auto;
+  min-height: 0;
+  display: flex;
+  justify-content: center;
+}
+
+.cartel-ventana-poster img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+.cartel-ventana-btn {
+  flex-shrink: 0;
+}
+
+/* ================================================
+   GIRA DE NADIE TERMINADA
+   Toda la lista es pasado: se atenua menos que un bolo pasado suelto
+   para que la pagina no quede lavada, pero sin nada que pulsar.
+   ================================================ */
+
+.gira-terminada .concert-row-past {
+  opacity: 0.85;
+}
+
+.gira-terminada-aviso {
+  text-align: center;
+  margin-bottom: 1rem;
+  padding: 0.75rem 0.5rem;
+  border: 1px solid #d1d5db;
+  border-radius: 0.25rem;
+  background: #fffbea;
+}
+
+.gira-terminada-titulo {
+  font-weight: bold;
+  font-size: 1.1rem;
+  color: #111827;
+}
+
+.gira-terminada-sub {
+  margin-top: 0.25rem;
+  font-size: 0.85rem;
+  color: #4b5563;
 }
 
 .concert-row-nearby {
@@ -2071,4 +1966,14 @@ body {
 .landscape-mobile .y2k-notification-stack {
   top: 6px;
   right: 6px;
+}
+
+/* Movil: pegadas arriba, pero a la izquierda. La ventana de Conciertos se
+   abre a pantalla completa y sus botones de cerrar/minimizar estan arriba a
+   la derecha: asi solo tapan el titulo. */
+.y2k-notification-stack.y2k-notification-stack-mobile {
+  top: calc(var(--app-offset-top, 0px) + 6px);
+  left: 6px;
+  right: auto;
+  align-items: flex-start;
 }
