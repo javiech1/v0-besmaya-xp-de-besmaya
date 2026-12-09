@@ -57,7 +57,6 @@ export const GIRA_DE_NADIE: Concierto[] = [
   { fecha: "2026-04-24", ciudad: "Valencia", sala: "Palau Alameda" },
   { fecha: "2026-05-02", ciudad: "Punta Umbría", sala: "El Oasis" },
   { fecha: "2026-05-15", ciudad: "Sevilla", sala: "Interestelar" },
-  { fecha: "2026-06-06", ciudad: "Madrid", sala: "Plaza de Lima", evento: "Visita del Papa" },
   { fecha: "2026-06-22", ciudad: "Segovia", sala: "Certamen Juancho Galera" },
   { fecha: "2026-06-27", ciudad: "Villafranca del Bierzo", sala: "Musicamino" },
   { fecha: "2026-07-03", ciudad: "Alcobendas", sala: "Opensky" },
