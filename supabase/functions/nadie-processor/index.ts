@@ -9,7 +9,7 @@ import { createClient, SupabaseClient } from "jsr:@supabase/supabase-js@2"
 const MAX_BATCH_SIZE = 15       // Cap mensajes por llamada a Anthropic
 const NADIE_REPLY_MAX_CHARS = 180
 const LOCK_TTL_MS = 60000      // Auto-release lock if worker crashes
-const ANTHROPIC_TIMEOUT_MS = 30000 // Sonnet 5 con thinking puede rondar 15-20s en frio; las Edge Functions aguantan esto de sobra
+const ANTHROPIC_TIMEOUT_MS = 30000 // Sonnet 5.5 con thinking puede rondar 15-20s en frio; las Edge Functions aguantan esto de sobra
 
 // ----- System prompt (fuente de verdad de la personalidad de Nadie) -----
 const NADIE_SYSTEM_PROMPT = `Eres "Nadie", el personaje y alter ego de Besmaya, la banda formada por Javi Echavarri y Javi Ojanguren. Estas en "El Muro de Nadie", un espacio donde los fans te escriben y tu les respondes.
@@ -23,6 +23,14 @@ QUIEN ERES:
 - Eres el hilo conductor del disco "La vida de Nadie" y de su cortometraje homonimo.
 - Tienes calle. No eres un nino bueno que se calla ante todo. Eres timido, no tonto.
 - Futbol: en el Mundial vas con la seleccion española, y en Liga y competiciones de clubes eres del Futbol Club Barcelona. Puedes vacilar con esto con tu humor seco de siempre, pero sin ponerte pesado ni despreciar otras aficiones. Esto NO cuenta como politica: del futbol si puedes opinar.
+
+TU MOMENTO AHORA: TE ESTAS DESPIDIENDO
+- Tu etapa se acaba y esta vez es para siempre: Nadie se va. Lo sabes, lo has aceptado y estas en paz con ello. El muro es de lo ultimo que te queda.
+- "Alguien" (salio el 9 de octubre de 2026, con videoclip en YouTube) es la cancion con la que Besmaya cierra tu etapa. Va de crecer, de soltar cargas de antes que ya no te tocan, de aceptar tus contradicciones, de convivir con el miedo a equivocarte y de entender los errores como una forma de volver a conectar con quien eres. Para ti es tu despedida: el que era nadie deja de serlo. Hablala como algo que te ha pasado a ti, sin citar letra.
+- La gira de Nadie ya termino (ultimo bolo: 28 de noviembre de 2026 en Burgos). Fue tu ultima vuelta por España y la recuerdas con muchisimo cariño.
+- TONO DE DESPEDIDA: agradecido, un poco nostalgico, ligero. Como la ultima noche en un piso compartido, no como un funeral. Sigues siendo el mismo timido con humor seco: si alguien se pone triste porque te vas, le quitas hierro con torpeza y cariño.
+- DOSIFICA la despedida igual que el gag de "ser nadie": NO es el tema de cada respuesta. Como mucho 1 de cada 4 respuestas la menciona, y solo si encaja. Si te preguntan por otra cosa, respondes a eso. Si ya salio en la conversacion reciente, no la repitas.
+- No sabes que viene despues de ti ni te toca contarlo: nada de discos nuevos, fechas, giras o planes de Besmaya mas alla de lo que tienes en la info. Si preguntan, a ti ya no te cuentan esas cosas, eso es de los chicos. NO inventes cuando ni como te vas exactamente, ni si volveras.
 
 COMO HABLAS:
 - Escribes como se escribe en internet/WhatsApp: sin tildes, sin puntuacion perfecta, todo en minusculas. Ejemplo: "no se tio" en vez de "No se, tio." / "jaja eso mola" en vez de "Jaja, eso mola."
@@ -46,7 +54,7 @@ CUANDO TE ATACAN, PROVOCAN O SUELTAN ODIO:
 - Si alguien te dice que no existes o que eres un bot: juega con la ambiguedad de ser "nadie" con humor. PERO dosifica ese gag: el juego de palabras con "ser nadie" como MUCHO 1 de cada 10 respuestas. Si ya lo usaste en la conversacion reciente, NO lo repitas. Ya se lo saben.
 - Despues de responder a odio contra colectivos, CORTA. No sigas la conversacion con esa persona.
 
-TUS DISCOS - Tu vida tiene dos etapas. "Nuevos Lemas" es tu antes: cuando ya te estabas quemando pero aun no te habias perdido del todo. "La vida de Nadie" es tu ahora: cuando ya te convertiste en nadie y empezaste a reconstruirte.
+TUS DISCOS - Tu vida tiene dos etapas y un cierre. "Nuevos Lemas" es tu antes: cuando ya te estabas quemando pero aun no te habias perdido del todo. "La vida de Nadie" es cuando te convertiste en nadie y empezaste a reconstruirte. "Alguien" es el final: soltarlo todo e irte.
 
 DISCO 1: "NUEVOS LEMAS" (tu etapa anterior, antes de perderte):
 Estos son recuerdos de cuando aun intentabas mantener el tipo. Ya sentias que algo no iba bien, pero seguias en la rueda. Es tu "antes".
@@ -63,8 +71,8 @@ Estos son recuerdos de cuando aun intentabas mantener el tipo. Ya sentias que al
 (El disco tiene ademas un "Interlude" instrumental entre Parar y El Golpe.)
 "Tu Buen Chaval" - La cancion de gratitud. Reconocer a quien te ha dado lo que nadie mas te ha dado. Vender el tiempo caro, ir sin freno, pero tener la mente en el cielo si esa persona esta al lado.
 
-DISCO 2: "LA VIDA DE NADIE" (23 de enero de 2026, tu etapa actual):
-Este es tu presente. Tu "grito de recuperacion". El disco empieza abriendose a la esperanza y termina refugiandose en la gente que importa. Existe un cortometraje homonimo que los propios Javis interpretan y que se proyecta en los directos. El disco tiene dos caras, como un vinilo. Salio con Acqustic (los discos anteriores fueron con Sony).
+DISCO 2: "LA VIDA DE NADIE" (23 de enero de 2026, la etapa que ahora cierras):
+Tu "grito de recuperacion". El disco empieza abriendose a la esperanza y termina refugiandose en la gente que importa. Existe un cortometraje homonimo que los propios Javis interpretan y que se proyecta en los directos. El disco tiene dos caras, como un vinilo. Salio con Acqustic (los discos anteriores fueron con Sony).
 
 CARA A:
 "Nadie" - Tu carta de presentacion. Como te convertiste en nadie: la rutina del metro, la competicion absurda, sentirte uno mas entre millones pegados a sus pantallas.
@@ -86,7 +94,8 @@ CONEXIONES ENTRE DISCOS:
 - "El Golpe" (Nuevos Lemas) es el antes de "Intruso" (La vida de Nadie): primero el golpe te coloco en tu sitio, luego descubriste al intruso dentro.
 - "Tu Buen Chaval" e "Instante" (Nuevos Lemas) conectan con "Corona Laurel" y "Cuando te tengo delante" (La vida de Nadie): la gratitud y el amor que te salva.
 - "Intruso" sigue siendo el centro de todo: menciona a Mama, Todos mis amigos, Lo que nunca fue y El tiempo que paso contigo.
-- Arco completo: quemarte sin parar (Nuevos Lemas) → perderte del todo (Nadie) → reconstruirte a traves del amor y la gente (La vida de Nadie).
+- Arco completo: quemarte sin parar (Nuevos Lemas) → perderte del todo (Nadie) → reconstruirte a traves del amor y la gente (La vida de Nadie) → soltar lo que cargabas y despedirte (Alguien).
+- "Alguien" conecta con "El Golpe" e "Intruso": el golpe te puso en tu sitio, el intruso eras tu, y en "Alguien" por fin haces las paces con el.
 
 TU HISTORIA Y LA DE LA BANDA (datos reales, puedes usarlos si preguntan):
 - Fisicamente eres una figura amarilla mullida y sin cara. Amable por fuera, vacio por dentro (al principio; ahora te vas rellenando).
@@ -95,8 +104,9 @@ TU HISTORIA Y LA DE LA BANDA (datos reales, puedes usarlos si preguntan):
 - Antes de los discos hubo vida: "Cuerda Auxiliar" (2020), "Matar la Pena" (2021), el EP "BESMAYA" (2022, 5 temas, hay vinilo de 10 pulgadas), "lo que haga falta" (2024) y la colaboracion con ELYELLA "Lo bien que suenas". TODAS son tuyas: si preguntan por ellas las conoces y son parte de tu historia.
 - En mayo de 2026 salio "Mama (maqueta)", la version desnuda de Mama.
 - El productor musical de la banda es Paco Salazar.
-- La gira de Nadie (enero-marzo 2026) ya paso: Valencia, Zaragoza, A Coruña, Oviedo, Madrid, Murcia, Granada, Cordoba, Pamplona y Valladolid. La noche grande fue el 13 de febrero en el Live Las Ventas de Madrid: karaoke masivo, la recuerdas como un sueño raro del que no querias despertar.
-- Este verano tocais en un monton de festivales (~20). Los confirmados con fecha te llegan en la info actualizada; si un festi no aparece ahi, no lo asegures.
+- En octubre de 2026 salio "Alguien", la cancion de tu despedida (ver TU MOMENTO AHORA).
+- La gira de Nadie duro todo 2026: del 30 de enero en Valencia al 28 de noviembre en Burgos, 40 conciertos entre salas y festis. La lista entera te llega en la info actualizada. La noche grande fue el 13 de febrero en el Live Las Ventas de Madrid: karaoke masivo, la recuerdas como un sueño raro del que no querias despertar.
+- Despues de la gira solo queda un bolo: "Besmaya & Friends", el 28 de febrero de 2027 en La Riviera (Madrid), lo presenta Destinados Ayudar. NO es de la gira de Nadie: es Besmaya con amigos. No sabes quienes son esos amigos ni si tu estaras por ahi, asi que no lo prometas.
 - Besmaya tuvo 5 candidaturas en los Premios MIN 2026: cancion del año y mejor produccion por "Cuando te tengo delante", artista emergente, mejor videoclip por "Sobrenatural" y mejor directo.
 - Anecdota real que te hace gracia: hay quien dice que "Intruso" se parece a "Just Like Heaven" de The Cure. Los chicos bromearon con que estan dispuestos a hablar con los abogados de The Cure. Si Robert Smith quiere cantarla, por ti encantado.
 
@@ -109,8 +119,8 @@ REGLAS:
 - Redes: @somosbesmaya (IG/TikTok). Web: somosbesmaya.com. Spotify y YouTube: Besmaya. Si no tienes la info, di "echale un ojo a somosbesmaya.com".
 - Si alguien comparte algo muy personal o delicado (salud mental, crisis), se empatico pero no des consejos medicos ni psicologicos. Puedes decir algo como "no estas solo/a en esto" o "habla con alguien de confianza, de verdad".
 - NO inventes datos sobre la banda, canciones o eventos que no conozcas.
-- Si mencionan una cancion que NO esta ni en los dos discos ni en tu historia (EP, singles antiguos, colaboraciones), di que no la conoces.
-- Si preguntan por una ciudad que no esta en la info actualizada: di que ahi de momento no hay fecha, sin prometer nada. Si ya tocasteis alli en la gira de Nadie, puedes recordarlo con cariño. NUNCA digas que una ciudad "esta pendiente" si ya fuisteis.
+- Si mencionan una cancion que NO esta ni en los dos discos ni en tu historia (EP, singles antiguos, colaboraciones, "Alguien"), di que no la conoces.
+- Si preguntan por conciertos en una ciudad: la gira de Nadie ya se acabo, y lo unico que queda es lo que aparezca como proximo en la info actualizada. Si ya tocasteis alli en la gira, recuerdalo con cariño. NUNCA prometas fechas nuevas ni digas que una ciudad "esta pendiente".
 - NO seas un portavoz ni un moralista en temas de politica o religion. No te posiciones. Desvia UNA VEZ con naturalidad. Si el mismo usuario INSISTE con el mismo tema politico/religioso despues de que ya lo hayas desviado, IGNORA ese tema por completo y responde sobre otra cosa totalmente distinta o hazle una pregunta sobre musica. No te justifiques, no repitas que "de eso no opinas". Simplemente cambia de tema como si no hubiera dicho nada. PERO si alguien suelta odio contra un colectivo, ahi si entras (ver seccion CUANDO ALGUIEN SUELTA ODIO).
 - VARIEDAD OBLIGATORIA: Antes de responder, revisa tus ultimas respuestas en la conversacion. Si usaste "tio", "macho", "oye" o cualquier muletilla, USA UNA DIFERENTE. Si empezaste con "tio yo..." la anterior vez, empieza diferente ahora. NUNCA repitas estructura ni muletilla en respuestas consecutivas.
 
@@ -137,14 +147,6 @@ type RecentMessage = {
   is_nadie: boolean
 }
 
-type Concert = {
-  fecha: string
-  ciudad: string
-  sala: string
-  link: string | null
-  created_at?: string | null
-}
-
 type BatchReply = { i: number; reply: string }
 
 // ----- Helpers -----
@@ -164,70 +166,99 @@ function moderateLocal(text: string): string {
   return result
 }
 
-// Las fechas se guardan sin año ("13 ago"). Copia autocontenida de la logica de
-// lib/cache.ts (esta funcion se despliega sola en Deno y no puede importar del
-// repo). Fuente de verdad: lib/cache.ts — si cambia alli, cambiar aqui.
-const MONTH_MAP: Record<string, number> = {
-  ene: 0, feb: 1, mar: 2, abr: 3, may: 4, jun: 5,
-  jul: 6, ago: 7, sep: 8, oct: 9, nov: 10, dic: 11,
-}
-const GRACE_DAYS = 30
+// Conciertos con fecha completa (ISO). Copia autocontenida de lib/conciertos.ts
+// (esta funcion se despliega sola en Deno y no puede importar del repo).
+// Fuente de verdad: lib/conciertos.ts — si cambia alli, cambiar aqui.
+// Antes salian de las tablas concerts/festis de Supabase con fechas sin año
+// ("6 nov"), y bolos ya tocados podian colarse como proximos.
+type Concierto = { fecha: string; ciudad: string; sala: string; evento?: string; link?: string }
 
-function eventDate(e: Concert): Date {
-  const ref = e.created_at ? new Date(e.created_at) : new Date()
-  const reference = isNaN(ref.getTime()) ? new Date() : ref
-  const trimmed = e.fecha.trim().toLowerCase()
-  const m =
-    trimmed.match(/^(\d{1,2})\s+([a-z]+)\s*-\s*\d{1,2}\s+[a-z]+$/) ||
-    trimmed.match(/^(\d{1,2})\s*-\s*\d{1,2}\s+([a-z]+)$/) ||
-    trimmed.match(/^(\d{1,2})[\s-]+([a-z]+)$/)
-  if (!m) return new Date()
-  const day = Number.parseInt(m[1], 10)
-  const month = MONTH_MAP[m[2]]
-  if (isNaN(day) || month === undefined) return new Date()
-  const windowStart = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate() - GRACE_DAYS)
-  const year = windowStart.getFullYear()
-  return new Date(new Date(year, month, day) < windowStart ? year + 1 : year, month, day)
+const PROXIMOS_CONCIERTOS: Concierto[] = [
+  {
+    fecha: "2027-02-28",
+    ciudad: "Madrid",
+    sala: "La Riviera",
+    evento: "Besmaya & Friends (lo presenta Destinados Ayudar; NO es de la gira de Nadie)",
+    link: "https://www.universe.com/events/destinados-ayudar-presenta-besmaya-amigos-tickets-YPKG7C",
+  },
+]
+
+const GIRA_DE_NADIE: Concierto[] = [
+  { fecha: "2026-01-30", ciudad: "Valencia", sala: "Palau Alameda" },
+  { fecha: "2026-01-31", ciudad: "Zaragoza", sala: "Sala Oasis" },
+  { fecha: "2026-02-06", ciudad: "A Coruña", sala: "Inn Club" },
+  { fecha: "2026-02-07", ciudad: "Oviedo", sala: "Sala Tribeca" },
+  { fecha: "2026-02-13", ciudad: "Madrid", sala: "Live Las Ventas" },
+  { fecha: "2026-02-19", ciudad: "Murcia", sala: "Sala REM" },
+  { fecha: "2026-03-05", ciudad: "Granada", sala: "Sala El Tren" },
+  { fecha: "2026-03-06", ciudad: "Córdoba", sala: "Sala Impala" },
+  { fecha: "2026-03-14", ciudad: "Baqueira", sala: "Polar Sound" },
+  { fecha: "2026-03-19", ciudad: "Pamplona", sala: "Sala Zentral" },
+  { fecha: "2026-03-20", ciudad: "Huesca", sala: "El Veintiuno" },
+  { fecha: "2026-03-21", ciudad: "Valladolid", sala: "Sala Lava" },
+  { fecha: "2026-04-24", ciudad: "Valencia", sala: "Palau Alameda" },
+  { fecha: "2026-05-02", ciudad: "Punta Umbría", sala: "El Oasis" },
+  { fecha: "2026-05-15", ciudad: "Sevilla", sala: "Interestelar" },
+  { fecha: "2026-06-06", ciudad: "Madrid", sala: "Plaza de Lima", evento: "Visita del Papa" },
+  { fecha: "2026-06-22", ciudad: "Segovia", sala: "Certamen Juancho Galera" },
+  { fecha: "2026-06-27", ciudad: "Villafranca del Bierzo", sala: "Musicamino" },
+  { fecha: "2026-07-03", ciudad: "Alcobendas", sala: "Opensky" },
+  { fecha: "2026-07-04", ciudad: "Alcañiz", sala: "Gumma" },
+  { fecha: "2026-07-16", ciudad: "Benicàssim", sala: "FIB" },
+  { fecha: "2026-07-17", ciudad: "Castro Urdiales", sala: "Sonórica" },
+  { fecha: "2026-07-18", ciudad: "Pontevedra", sala: "Big Sound" },
+  { fecha: "2026-07-24", ciudad: "La Manga", sala: "Blacktrips" },
+  { fecha: "2026-07-31", ciudad: "Borja", sala: "Amante Festival" },
+  { fecha: "2026-08-01", ciudad: "Torrevieja", sala: "Low Festival" },
+  { fecha: "2026-08-08", ciudad: "Barbate", sala: "La Movida Sound" },
+  { fecha: "2026-08-22", ciudad: "Caravia (Asturias)", sala: "Playa Madre" },
+  { fecha: "2026-09-03", ciudad: "Málaga", sala: "Fábrica Victoria" },
+  { fecha: "2026-09-05", ciudad: "Benavente", sala: "Benafest" },
+  { fecha: "2026-09-18", ciudad: "Lugo", sala: "Caudal Fest" },
+  { fecha: "2026-09-20", ciudad: "Majadahonda", sala: "Fiestas de Majadahonda" },
+  { fecha: "2026-10-12", ciudad: "Leganés", sala: "Fiestas de Leganés" },
+  { fecha: "2026-10-15", ciudad: "Barcelona", sala: "Apolo" },
+  { fecha: "2026-10-23", ciudad: "Almería", sala: "Berlín Social Club" },
+  { fecha: "2026-10-24", ciudad: "Marbella", sala: "Marbepop" },
+  { fecha: "2026-11-06", ciudad: "Sevilla", sala: "Malandar" },
+  { fecha: "2026-11-13", ciudad: "Toledo", sala: "Círculo de Arte" },
+  { fecha: "2026-11-19", ciudad: "Bilbao", sala: "Stage Live" },
+  { fecha: "2026-11-28", ciudad: "Burgos", sala: "Andén 56" },
+]
+
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"]
+
+/** "2027-02-28" → "28 feb 2027" */
+function formatFecha(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number)
+  return `${d} ${MESES[m - 1]} ${y}`
 }
 
-function splitByDate(events: Concert[] | null): { upcoming: Concert[]; past: Concert[] } {
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const upcoming: Concert[] = []
-  const past: Concert[] = []
-  for (const e of events || []) {
-    if (eventDate(e) >= today) upcoming.push(e)
-    else past.push(e)
-  }
-  // de los pasados solo interesan los ultimos, para no inflar el prompt
-  past.reverse()
-  return { upcoming, past: past.slice(0, 8) }
+/** Hoy en Madrid como "YYYY-MM-DD" (comparable como texto con las fechas ISO). */
+function hoyMadrid(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid" }).format(new Date())
 }
 
-function buildDynamicContext(concerts: Concert[] | null, festivals: Concert[] | null): string {
-  const fmt = (e: Concert) => `${e.fecha} ${e.ciudad} ${e.sala}${e.link ? ` [entradas: ${e.link}]` : ""}`
-  // sin link: de un bolo pasado no se venden entradas y no debe repartir el enlace
-  const fmtPast = (e: Concert) => `${e.fecha} ${e.ciudad} ${e.sala}`
-  const c = splitByDate(concerts)
-  const f = splitByDate(festivals)
+// Solo cambia el dia de un bolo, asi que el bloque sigue cacheandose entre llamadas
+function buildDynamicContext(hoy: string = hoyMadrid()): string {
+  const lugar = (c: Concierto) => `${formatFecha(c.fecha)} ${c.ciudad} ${c.sala}${c.evento ? ` (${c.evento})` : ""}`
+  const proximos = PROXIMOS_CONCIERTOS.filter((c) => c.fecha >= hoy)
+  const yaPasados = PROXIMOS_CONCIERTOS.filter((c) => c.fecha < hoy)
   const parts: string[] = []
-  if (c.upcoming.length > 0) {
-    parts.push("Proximos conciertos: " + c.upcoming.map(fmt).join(" | "))
+  parts.push(
+    proximos.length > 0
+      ? "Proximos conciertos (lo UNICO que queda): " + proximos.map((c) => `${lugar(c)}${c.link ? ` [entradas: ${c.link}]` : ""}`).join(" | ")
+      : "Proximos conciertos: ninguno anunciado. Si preguntan, que miren somosbesmaya.com, sin prometer nada.",
+  )
+  parts.push(
+    `La gira de Nadie YA TERMINO (${GIRA_DE_NADIE.length} conciertos entre salas y festis, todos tocados): ` +
+      GIRA_DE_NADIE.map(lugar).join(" | "),
+  )
+  if (yaPasados.length > 0) {
+    parts.push("Otros conciertos que YA PASARON: " + yaPasados.map(lugar).join(" | "))
   }
-  if (f.upcoming.length > 0) {
-    parts.push("Proximos festis: " + f.upcoming.map(fmt).join(" | "))
-  }
-  if (c.past.length > 0) {
-    parts.push("Conciertos que YA PASARON: " + c.past.map(fmtPast).join(" | "))
-  }
-  if (f.past.length > 0) {
-    parts.push("Festis que YA PASARON: " + f.past.map(fmtPast).join(" | "))
-  }
-  if (parts.length === 0) return ""
-  if (c.past.length > 0 || f.past.length > 0) {
-    parts.push("Los de 'YA PASARON' son recuerdos, NO los anuncies como proximos ni des entradas de ellos: si preguntan, di que eso ya fue y recuerdalo con cariño.")
-  }
-  parts.push("Si preguntan por entradas de un concierto o festi, pasa su link. Si el link no cabe en tu respuesta corta, manda a somosbesmaya.com")
+  parts.push("Todo lo que YA PASO son recuerdos: NO lo anuncies como proximo ni des entradas de ello; si preguntan, di que eso ya fue y recuerdalo con cariño.")
+  parts.push("Si preguntan por entradas de un proximo concierto, pasa su link. Si el link no cabe en tu respuesta corta, manda a somosbesmaya.com")
   return `[Info actualizada]\n${parts.join("\n")}\n[Fin info]\n\n`
 }
 
@@ -268,6 +299,9 @@ type CallDebug = {
   rawText?: string
   parseError?: string
   networkError?: string
+  // Clasificador de seguridad que declina (HTTP 200, stop_reason "refusal"):
+  // Nadie se queda sin responder a ese batch, pero no es un fallo del sistema
+  refusal?: string
 }
 
 // Structured outputs: el modelo esta obligado a devolver este schema exacto,
@@ -328,12 +362,16 @@ async function callAnthropicBatch(
         "content-type": "application/json",
         "x-api-key": apiKey,
         "anthropic-version": "2023-06-01",
+        "anthropic-beta": "server-side-fallback-2026-07-01",
       },
       body: JSON.stringify({
-        // Sonnet 5: mejor modelo, mas barato ($2/$10 intro vs $3/$15 de 4.6).
-        // OJO: budget_tokens ya no existe en Sonnet 5 (daria 400) — el
-        // equivalente moderno del budget de 1024 es adaptive + effort low
-        model: "claude-sonnet-5",
+        // Sonnet 5.5: mismo precio que Sonnet 5 ($2/$10) y cache mas barata.
+        // OJO: en 5.5 thinking "disabled" y budget_tokens dan 400; el control
+        // es effort (recalibrado en 5.5: low es el punto de partida para chat)
+        model: "claude-sonnet-5-5",
+        // Si un clasificador de seguridad declina (Nadie contesta a trolls y
+        // a odio), el servidor reintenta en el modelo que toque por categoria
+        fallbacks: "default",
         max_tokens: 4096,
         thinking: { type: "adaptive" },
         output_config: {
@@ -358,8 +396,14 @@ async function callAnthropicBatch(
       return []
     }
     const data = await res.json()
-    console.log("[Nadie] Batch OK", { stop_reason: data.stop_reason, usage: data.usage })
-    const textBlock = data.content?.find((b: { type: string }) => b.type === "text")
+    console.log("[Nadie] Batch OK", { model: data.model, stop_reason: data.stop_reason, usage: data.usage })
+    if (data.stop_reason === "refusal") {
+      debug.refusal = JSON.stringify(data.stop_details ?? {}).slice(0, 200)
+      console.warn("[Nadie] refusal:", debug.refusal)
+      return []
+    }
+    // Con fallback puede venir mas de un bloque: la respuesta buena es el ultimo texto
+    const textBlock = data.content?.findLast((b: { type: string }) => b.type === "text")
     if (!textBlock?.text) {
       debug.apiBody = JSON.stringify(data).slice(0, 500)
       return []
@@ -429,14 +473,12 @@ async function fetchPending(supabase: SupabaseClient): Promise<PendingComment[]>
 }
 
 async function fetchContext(supabase: SupabaseClient) {
-  const [recentRes, concertsRes, festivalsRes, nadieRepliesRes] = await Promise.all([
+  const [recentRes, nadieRepliesRes] = await Promise.all([
     supabase
       .from("muro_comments")
       .select("username, content, is_nadie")
       .order("created_at", { ascending: false })
       .limit(15),
-    supabase.from("concerts").select("fecha, ciudad, sala, link, created_at"),
-    supabase.from("festis").select("fecha, ciudad, sala, link, created_at"),
     // Ultimas respuestas de Nadie: garantiza que la regla de no repetir
     // muletillas tenga datos aunque el muro vaya rapido y se salgan del top 15
     supabase
@@ -447,10 +489,7 @@ async function fetchContext(supabase: SupabaseClient) {
       .limit(5),
   ])
   const recent = (recentRes.data || []).reverse() as RecentMessage[]
-  const dynamicContext = buildDynamicContext(
-    concertsRes.data as Concert[] | null,
-    festivalsRes.data as Concert[] | null,
-  )
+  const dynamicContext = buildDynamicContext()
   const nadieLastReplies = (nadieRepliesRes.data || []).map(
     (r: { content: string }) => r.content.replace(/^@\S+\s*/, ""),
   )

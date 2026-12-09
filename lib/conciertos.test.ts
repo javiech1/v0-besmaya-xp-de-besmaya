@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs"
+import { join } from "node:path"
 import { describe, it, expect } from "vitest"
 import { GIRA_DE_NADIE, PROXIMOS_CONCIERTOS, conciertoDestacado, fechaLocal, formatFecha, ordenarPorFecha, proximos } from "./conciertos"
 
@@ -50,5 +52,27 @@ describe("conciertoDestacado", () => {
 
   it("cuando pasa el concierto del cartel no queda nada destacado", () => {
     expect(conciertoDestacado(new Date(2027, 2, 1))).toBeUndefined()
+  })
+})
+
+// La Edge Function de Nadie no puede importar del repo y lleva su copia de los
+// conciertos: si se cambian aquí y no allí, Nadie da fechas que no son.
+describe("copia de los conciertos en nadie-processor", () => {
+  const edge = readFileSync(join(__dirname, "../supabase/functions/nadie-processor/index.ts"), "utf8")
+
+  it("tiene la gira de Nadie entera y nada más", () => {
+    for (const c of GIRA_DE_NADIE) {
+      expect(edge).toContain(`fecha: "${c.fecha}", ciudad: "${c.ciudad}", sala: "${c.sala}"`)
+    }
+    const bloque = edge.slice(edge.indexOf("const GIRA_DE_NADIE"), edge.indexOf("const MESES"))
+    expect(bloque.match(/fecha: "/g)).toHaveLength(GIRA_DE_NADIE.length)
+  })
+
+  it("tiene los próximos conciertos con su enlace", () => {
+    for (const c of PROXIMOS_CONCIERTOS) {
+      expect(edge).toContain(`fecha: "${c.fecha}"`)
+      expect(edge).toContain(`sala: "${c.sala}"`)
+      if (c.link) expect(edge).toContain(c.link)
+    }
   })
 })
