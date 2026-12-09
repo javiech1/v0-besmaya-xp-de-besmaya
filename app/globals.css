@@ -392,6 +392,9 @@ body {
   box-shadow: inset -1px -1px #0a0a0a, inset 1px 1px #dfdfdf, inset -2px -2px gray, inset 2px 2px #fff;
   margin: 3px;
   overflow: auto;
+  /* Sin esto, en una ventana de altura "auto" topada por max-height el
+     contenido no encoge: se corta en vez de hacer scroll. */
+  min-height: 0;
 }
 
 .window-content-musica {

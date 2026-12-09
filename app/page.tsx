@@ -67,6 +67,8 @@ const CARTEL_CHROME = 128
 const CARTEL_RATIO = 2000 / 1600
 // El cartel es más estrecho que la ventana: bordes, márgenes y padding laterales.
 const CONTENT_INSET = 38
+// Alto aproximado de la ventana Mi PC con todo su contenido.
+const MI_PC_HEIGHT = 480
 
 type Placement = { x: number; y: number; width: number; height: number | "auto" }
 
@@ -510,6 +512,11 @@ export default function BesmayaDesktop() {
     } else if (id === "torneo") {
       windowWidth = Math.min(420, vw * 0.45) * scale
       windowHeight = Math.min(560, vh * 0.72)
+    } else if (id === "mi-pc") {
+      // Se ajusta a su contenido (altura "auto" abajo); esto es su alto
+      // aproximado, para centrarla y que quepa entera en pantalla.
+      windowWidth = Math.min(440, vw * 0.4) * scale
+      windowHeight = Math.min(MI_PC_HEIGHT, vh - TASKBAR_HEIGHT)
     } else {
       windowWidth = Math.min(600, vw * 0.6) * scale
       windowHeight = Math.min(400, vh * 0.55)
@@ -535,7 +542,7 @@ export default function BesmayaDesktop() {
       x,
       y,
       width: windowWidth,
-      height: windowHeight,
+      height: id === "mi-pc" ? "auto" : windowHeight,
       isMinimized: false,
       zIndex: nextZIndex,
     }
